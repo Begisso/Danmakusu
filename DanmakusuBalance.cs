@@ -5166,6 +5166,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const double RIKA_HEAT_MS = 1500; // (the barrels' tips heat up: to 63 % in so long; and cool down)
         public const double RIKA_COOL_MS = 1200;
         public const float RIKA_HEAT_GLOW = 0.9f;
+        public const float RIKA_FLASH_SIZE = 0.8f; // (a muzzle flash so many times the minigun's picture's height high)
         public const float RIKA_DIM_SIZE = 5f;
         public const float RIKA_DIM_ALPHA = 0.45f;
         public const float RIKA_SHAKE = 1f; // (0.25 until then: the shake of the stages is 1..2 px)

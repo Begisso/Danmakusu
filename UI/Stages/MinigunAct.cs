@@ -28,10 +28,12 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // straight, the bounces from then on); the pauses' streams go on from then.
         // The next round the same day ("4x more minigun size. Barrel tips gradual orange heat. Can appear from side walls too. Tech circle is this instead. Push interface further to edge Bullets evenly
         // come out of barrels. Double the amount. Shake happens when shoot in this phase too"): the miniguns are RIKA_GUN_LENGTH 1.04 screen heights long (four times as big), RIKA_GUN_INSIDE of them in the
-        // screen; every second attack's come out of the side wall further from the player; their barrels' tips glow orange as they fire (StageTexture.RikaGunHeat added over them, to 63 % in RIKA_HEAT_MS,
+        // screen; they come out of whichever of the top wall and the side walls is nearest to her ("she chooses what is closer, top wall or side wall", the next round: every second attack's
+        // from the side wall further from the player before); their barrels' tips glow orange as they fire (StageTexture.RikaGunHeat added over them, to 63 % in RIKA_HEAT_MS,
         // cooling over RIKA_COOL_MS); each shot comes out of the next of the six barrels across the muzzle (barrel()); twice as many bullets, the pauses' still half as many; the screen shakes as hard
         // in the pauses as in the attacks (both 1: 2 px); the tech circle is the user's second picture (glowing blue arcs, three rings turning in turn opposite ways, added); the interface is
-        // RIKA_FRAME_OUT_X / _Y times the screen; the pauses' bullets are made 120 ms before they are fired, aimed at the player then (foreseen).
+        // RIKA_FRAME_OUT_X / _Y times the screen; the pauses' bullets are made 120 ms before they are fired, aimed at the player then (foreseen). The muzzle flashes are the user's nine gun shots
+        // (StageTexture.RikaFlash0..8), another every 30 ms, their hot core on the muzzle, RIKA_FLASH_SIZE times the picture's height high, added.
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
@@ -115,31 +117,19 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 };
             }
 
-            /// <summary>The wall behind her as seen from the player (0 left, 1 right, 2 top, 3 bottom).</summary>
-            private int wallBehind(BulletField f)
+            /// <summary>
+            /// The wall her miniguns come out of (0 left, 1 right, 2 top): whichever of the top wall and the two side walls is nearest to where she stands (2026-11-29, "she chooses what is closer, top
+            /// wall or side wall"; the wall behind her as seen from the player before, and every second attack the side wall further from the player).
+            /// </summary>
+            private int nearestWall(BulletField f)
             {
-                Vector2 boss = spawnKnown ? spawn : f.bossPositionOf(Period), away = boss - f.characterPosition;
-                Vector2 low = f.stageMin, high = f.stageMax;
-                float best = float.PositiveInfinity;
-                int wall = 2;
+                Vector2 boss = spawnKnown ? spawn : f.bossPositionOf(Period);
+                float left = boss.X - f.stageMin.X, right = f.stageMax.X - boss.X, top = boss.Y - f.stageMin.Y;
 
-                void test(int index, float along)
-                {
-                    if (along >= 0f && along < best)
-                    {
-                        best = along;
-                        wall = index;
-                    }
-                }
-
-                if (away.LengthSquared < 1f)
+                if (top <= left && top <= right)
                     return 2;
 
-                if (away.X < -1e-6f) test(0, (low.X - boss.X) / away.X);
-                if (away.X > 1e-6f) test(1, (high.X - boss.X) / away.X);
-                if (away.Y < -1e-6f) test(2, (low.Y - boss.Y) / away.Y);
-                if (away.Y > 1e-6f) test(3, (high.Y - boss.Y) / away.Y);
-                return wall;
+                return left <= right ? 0 : 1;
             }
 
             /// <summary>Where minigun <paramref name="gun"/> of an attack is at <paramref name="t"/> (its middle) and which way it points; false while it is not there.</summary>
@@ -322,9 +312,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     if (a.Start > now)
                         break;
 
-                    // (every second attack from a side wall - the one further from the player: 2026-11-29, "Can appear from side walls too")
+                    // (the top wall or a side wall, whichever is nearest to her)
                     if (a.Wall < 0)
-                        a.Wall = Array.IndexOf(attacks, a) % 2 == 1 ? (f.characterPosition.X < (f.stageMin.X + f.stageMax.X) * 0.5f ? 1 : 0) : wallBehind(f);
+                        a.Wall = nearestWall(f);
 
                     for (; a.Made < 100000; a.Made++)
                     {
@@ -819,12 +809,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 if (!fires)
                     return;
 
-                // (the muzzle flash: a hot glow that flickers every 30 ms, as big as the bundle of barrels)
+                // (the muzzle flash: one of the user's nine gun shots, another every 30 ms - "they change very frequently" -, its hot core on the muzzle, pointing out, added over what is there)
                 Vector2 muzzle = middle + way * size.X * 0.5f;
-                float flicker = 0.55f + 0.45f * hash01(gun, (int)(t / 30), 977);
-                float flash = size.Y * 0.7f * (0.7f + 0.5f * flicker);
-                f.stageFront.Add(StageTexture.Glow, muzzle + way * flash * 0.25f, new Vector2(flash), 0f, flicker, new Color4(1f, 0.72f, 0.3f, 1f), additive: true);
+                int step = (int)(t / 30);
+                var flash = StageTexture.RikaFlash0 + (int)(hash01(gun, step, 977) * 9f) % 9;
+                float high = size.Y * DanmakusuBalance.RIKA_FLASH_SIZE * (0.9f + 0.2f * hash01(gun, step, 978)), wide = high * flash_aspect;
+                float pointing = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI; // (the flashes point right)
+                f.stageFront.Add(flash, muzzle + way * wide * 0.35f, new Vector2(wide, high), pointing,0.85f + 0.15f * hash01(gun, step, 979), Color4.White, additive: true);
             }
+
+            private const float flash_aspect = 358f / 248f; // (the flashes' pictures, their core 15 % across)
 
             /// <summary>Her pause: the interface over the screen, blinking in; the tech circle under the player, and the four arrows round it.</summary>
             private void drawPause(BulletField f, Pause p, double t)

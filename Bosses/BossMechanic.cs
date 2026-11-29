@@ -787,7 +787,7 @@
         Crossing,
 
         /// <summary>
-        /// Rika (2026-11-29): in her attacks four miniguns come out on the wall behind her and spin up, then fire dense streams of glowing orange ellipses straight across, spread over 30 degrees, that
+        /// Rika (2026-11-29): in her attacks four huge miniguns come out on the wall nearest her (the top or a side) and spin up, then fire dense streams of glowing orange ellipses straight across, spread over 30 degrees, that
         /// bounce off the circles, sliders, beams and the bosses' things, the screen shaking; she stays where she came in. In her pauses she is in the middle, the circles and sliders are hidden,
         /// harmless and mute and what they fire comes from the edges inwards, and the miniguns, in the corners, fire a stream each at the player, under an interface and over a tech circle on the player.
         /// </summary>

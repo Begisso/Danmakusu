@@ -419,6 +419,20 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         RikaGun4,
         RikaGun5,
 
+        /// <summary>
+        /// Rika's muzzle flashes (Resources/Textures/rika_flash_N.png: the user's "realistic set of gun shots", an AVIF opened by headless Chrome and cut by Tools/Bake flashes, 2026-11-29): nine
+        /// flashes pointing right, each with its hot core 15 % of the way across and half way down - <see cref="RikaFlash0"/> + N, another every 30 ms.
+        /// </summary>
+        RikaFlash0,
+        RikaFlash1,
+        RikaFlash2,
+        RikaFlash3,
+        RikaFlash4,
+        RikaFlash5,
+        RikaFlash6,
+        RikaFlash7,
+        RikaFlash8,
+
         /// <summary>The heat of the minigun's barrel tips (Resources/Textures/rika_minigun_heat.png: white where the gun is, strongest at the muzzle, gone 42 % of the way back), to be tinted orange and added over it.</summary>
         RikaGunHeat,
 
@@ -640,6 +654,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     >= StageTexture.RikaGun0 and <= StageTexture.RikaGun5 => BossCharacter.LoadResource(renderer, $"Textures.rika_minigun_{kind - StageTexture.RikaGun0}.png"),
                     StageTexture.RikaFrame => BossCharacter.LoadResource(renderer, "Textures.rika_frame.png"),
                     StageTexture.RikaGunHeat => BossCharacter.LoadResource(renderer, "Textures.rika_minigun_heat.png"),
+                    >= StageTexture.RikaFlash0 and <= StageTexture.RikaFlash8 => BossCharacter.LoadResource(renderer, $"Textures.rika_flash_{kind - StageTexture.RikaFlash0}.png"),
                     StageTexture.RikaTechLens => BossCharacter.LoadResource(renderer, "Textures.rika_tech_core.png"),
                     StageTexture.RikaTechInner => BossCharacter.LoadResource(renderer, "Textures.rika_tech_middle.png"),
                     StageTexture.RikaTechOuter => BossCharacter.LoadResource(renderer, "Textures.rika_tech_outer.png"),
@@ -2878,6 +2893,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             >= StageTexture.RikaGun0 and <= StageTexture.RikaGun5 => resourcePicture($"Textures.rika_minigun_{texture - StageTexture.RikaGun0}.png"),
             StageTexture.RikaFrame => resourcePicture("Textures.rika_frame.png"),
             StageTexture.RikaGunHeat => resourcePicture("Textures.rika_minigun_heat.png"),
+            >= StageTexture.RikaFlash0 and <= StageTexture.RikaFlash8 => resourcePicture($"Textures.rika_flash_{texture - StageTexture.RikaFlash0}.png"),
             StageTexture.RikaTechLens => resourcePicture("Textures.rika_tech_core.png"),
             StageTexture.RikaTechInner => resourcePicture("Textures.rika_tech_middle.png"),
             StageTexture.RikaTechOuter => resourcePicture("Textures.rika_tech_outer.png"),
