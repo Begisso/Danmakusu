@@ -99,6 +99,13 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
         /// fired, and falls: down at its own speed, <see cref="TrajectoryOp.SpeedFactor"/> of its sideways way kept, pulled down by <see cref="TrajectoryOp.Push"/> px/ms².
         /// </summary>
         FromTop,
+
+        /// <summary>
+        /// Rika (2026-11-29, "All osu objects and sliders are hidden, harmless and mute during that, but their bullets shoot from the walls inward instead", and "during pause slider laserbeams also come
+        /// out of playfield edges too"): what is fired in the window [Time, End] starts, as it is fired, at the edge of the screen where the way it was going would have taken it out (<see
+        /// cref="TrajectoryOp.Radius"/> past it), and flies back in the other way, as fast: the ring closes in on where it was fired instead of opening out. A window op on both lists (beams' slices too).
+        /// </summary>
+        FromWalls,
     }
 
     /// <summary>How a ring that is made out of other bullets gets its bullets (the field does it when the ring fires, see <see cref="BulletEmitter.Derive"/>).</summary>
@@ -429,6 +436,9 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
 
         /// <summary>Only for what bosses shoot (rings a boss fires or her own shots, beams a boss fires, the bullets of the acts): Kanako's turn (2026-11-20).</summary>
         public bool BossOnly { get; init; }
+
+        /// <summary>Only for what the circles and sliders fire: no ring a boss fires, none of her own shots, no beam of a boss (Rika's pauses, 2026-11-29).</summary>
+        public bool ObjectsOnly { get; init; }
 
         /// <summary>Only for what is fired at this moment or later (with <see cref="TrajectoryOp.BornBefore"/>: what is fired in a stretch of time).</summary>
         public double BornAfter { get; init; } = double.NegativeInfinity;
@@ -864,6 +874,37 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
                         position = new Vector2(position.X, min.Y - op.Radius);
                         v = new Vector2(v.X * op.SpeedFactor, speed);
                         acc = new Vector2(0f, op.Push);
+                        look = op.After ?? look;
+                        break;
+                    }
+
+                    case TrajectoryOpKind.FromWalls:
+                    {
+                        // (Rika, 2026-11-29: what is fired in her pause starts where its way would have taken it out of the screen, and flies back in, as fast)
+                        if (t0 < op.Time || t0 > op.End || now > time)
+                            break;
+
+                        step(ref position, ref v, acc, ref now, Math.Max(t0, now));
+                        float speed = v.Length;
+
+                        if (speed < 1e-6f)
+                            break;
+
+                        Vector2 way = v / speed;
+                        float reach = float.PositiveInfinity;
+
+                        // (how far along its way it is to the edge it would leave by)
+                        if (way.X > 1e-6f) reach = Math.Min(reach, (max.X - position.X) / way.X);
+                        if (way.X < -1e-6f) reach = Math.Min(reach, (min.X - position.X) / way.X);
+                        if (way.Y > 1e-6f) reach = Math.Min(reach, (max.Y - position.Y) / way.Y);
+                        if (way.Y < -1e-6f) reach = Math.Min(reach, (min.Y - position.Y) / way.Y);
+
+                        if (float.IsInfinity(reach))
+                            break;
+
+                        position += way * (Math.Max(reach, 0f) + op.Radius);
+                        v = -v;
+                        acc = -acc;
                         look = op.After ?? look;
                         break;
                     }

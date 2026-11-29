@@ -35,8 +35,11 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             return false;
         }
 
-        /// <summary>Do the map's circles and sliders hurt at <paramref name="t"/>? Not in Merlin's attacks: they send out her rings instead.</summary>
-        public bool ObjectsHarmless(double t)
+        /// <summary>Do the map's circles and sliders hurt at <paramref name="t"/>? Not in Merlin's attacks (they send out her rings instead), nor in Rika's pauses (they are hidden, 2026-11-29).</summary>
+        public bool ObjectsHarmless(double t) => MerlinAttackAt(t) || RikaPauseAt(t);
+
+        /// <summary>Is <paramref name="t"/> in one of Merlin's attacks (her circles and sliders are green then)?</summary>
+        public bool MerlinAttackAt(double t)
         {
             foreach (var (start, end) in trumpetWindows)
             {

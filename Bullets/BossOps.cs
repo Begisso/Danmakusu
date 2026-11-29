@@ -422,6 +422,26 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
                         break;
                     }
 
+                    case BossMechanic.Miniguns:
+                        // Rika (2026-11-29): in her pauses what the circles and sliders fire - bullets and beams - comes from the edges of the screen inwards (the objects themselves are hidden, harmless
+                        // and mute then: BulletField.RikaPauseAt)
+                        if (period.Kind == BossKind.Spinner)
+                            break;
+
+                        foreach (var (start, end) in PausesWithTail(period))
+                        {
+                            bullets.Add(new TrajectoryOp { Kind = TrajectoryOpKind.FromWalls, Time = start, End = end, Window = true, BornAfter = start, ObjectsOnly = true, SkipSharp = true, Radius = 4f });
+
+                            // (a beam is turned as a whole: every slice of a beam that starts in the pause, however long it goes on - one that began before it is left alone, or its slices would be
+                            // joined across the screen from the slider to the wall; 2026-11-29, a hit at the moment her first pause began)
+                            beams.Add(new TrajectoryOp
+                            {
+                                Kind = TrajectoryOpKind.FromWalls, Time = start, End = double.MaxValue, Window = true, WholeBeams = true, BornAfter = start, BornBefore = end, ObjectsOnly = true, Radius = 4f,
+                            });
+                        }
+
+                        break;
+
                     case BossMechanic.WellBucket:
                         // Kisume (2026-11-27): everything fired in her section comes from the top of the screen above where it was fired, and falls
                         bullets.Add(new TrajectoryOp

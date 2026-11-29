@@ -99,7 +99,11 @@
         /// <summary>Gaps open in the screen: bullets teleport from one gap to another. Every ring fired in her attacks is two, the second turned ten degrees. A train comes at the player when an attack begins and in every pause.</summary>
         Gaps,
 
-        /// <summary>Decoy copies of the boss that fire fake bullets (harmless).</summary>
+        /// <summary>
+        /// Mamizou Futatsuiwa (2026-11-29): she records the bullets that pass into a ring round the player (two to four circle radii out); every sixteen beats, after the ring flashes white, every
+        /// second of them comes out evenly round the ring as a small wiggling human of beam, standing still, that speeds up over four beats to half a bullet's speed towards the player, homing very
+        /// slowly for eight beats; every eighth bullet on the screen turns into one too.
+        /// </summary>
         Illusions,
 
         /// <summary>From the top of the screen, without a pause, under a giant moon that comes slowly down: what leaves the top falls back as stars, three degrees to either side of straight down, that leave beams behind that narrow to a point; slider beams that leave the top fall back in short purple pieces, and every ring turns the other way from the one before. She comes back after the last section until the song ends, with more stars, longer beams and bullets that change shape.</summary>
@@ -775,5 +779,25 @@
         /// every big bullet it goes over into a golden ring of as many bullets as would fit in it.
         /// </summary>
         Beckon,
+
+        /// <summary>
+        /// Chiyuri Kitashirakawa (2026-11-29): every eighth bullet that goes out of the wall behind her (from the player) leaves a straight beam along the way it flew; every eight beats, after a big
+        /// golden flash on her, she shoots every bullet that went out of it again, in ten rings, twice as fast.
+        /// </summary>
+        Crossing,
+
+        /// <summary>
+        /// Rika (2026-11-29): in her attacks four miniguns come out on the wall behind her and spin up, then fire dense streams of glowing orange ellipses straight across, spread over 30 degrees, that
+        /// bounce off the circles, sliders, beams and the bosses' things, the screen shaking; she stays where she came in. In her pauses she is in the middle, the circles and sliders are hidden,
+        /// harmless and mute and what they fire comes from the edges inwards, and the miniguns, in the corners, fire a stream each at the player, under an interface and over a tech circle on the player.
+        /// </summary>
+        Miniguns,
+
+        /// <summary>
+        /// Yuuma Toutetsu (2026-11-29): fans of five dark purple ellipses that fall, the middle one thrown in an arc through where the player is; every bullet out of the bottom raises a see-through dark
+        /// purple liquid (up to half the screen) that hurts like a slider body, its surface a row of ellipses, waving where things fall in; what falls in is half as fast and spouts three small ellipses
+        /// up; every 32 beats it drains, its surface flying up and all in it set free.
+        /// </summary>
+        Petroleum,
     }
 }

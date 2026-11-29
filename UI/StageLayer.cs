@@ -407,6 +407,31 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// background": every pixel taken off white by how white it is, so the red arms and the black rim keep their smooth edges).
         /// </summary>
         YuugenSwirl,
+
+        /// <summary>
+        /// Rika's minigun (Resources/Textures/rika_minigun_N.png, 2026-11-29: the user's M134 side view, its muzzle on the left, by Tools/Bake rikagun): its six barrels turned a sixth of a step further
+        /// round in every picture - <see cref="RikaGun0"/> + N, shown one after the other very quickly while it spins.
+        /// </summary>
+        RikaGun0,
+        RikaGun1,
+        RikaGun2,
+        RikaGun3,
+        RikaGun4,
+        RikaGun5,
+
+        /// <summary>Rika's interface (Resources/Textures/rika_frame.png: the user's "cybernetic link" frame, its middle see-through, by Tools/Bake hudframe).</summary>
+        RikaFrame,
+
+        /// <summary>Rika's tech circle (Resources/Textures/rika_tech_lens/inner/outer.png: the user's picture cut by Tools/Bake techparts): the red lens, the ring round it, the outer ring - one size, one middle.</summary>
+        RikaTechLens,
+        RikaTechInner,
+        RikaTechOuter,
+
+        /// <summary>A filled triangle pointing right (white, to be tinted), its edges soft, a brighter rim: Rika's four arrows round the tech circle.</summary>
+        TriangleArrow,
+
+        /// <summary>A plain white square (to be tinted and stretched): Yuuma's liquid, a column of it at a time (2026-11-29).</summary>
+        Solid,
     }
 
     /// <summary>
@@ -609,6 +634,13 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     StageTexture.Eye => bake(renderer, makeEye()),
                     StageTexture.BigStar => bake(renderer, SoftStar.CreateBig(256, 0.6f, Color4.White)), // (to be tinted: Sanae's star behind her attacks)
                     StageTexture.BigStarGlow => bake(renderer, SoftStar.CreateGlow(256, 0.6f, Color4.White)),
+                    >= StageTexture.RikaGun0 and <= StageTexture.RikaGun5 => BossCharacter.LoadResource(renderer, $"Textures.rika_minigun_{kind - StageTexture.RikaGun0}.png"),
+                    StageTexture.RikaFrame => BossCharacter.LoadResource(renderer, "Textures.rika_frame.png"),
+                    StageTexture.RikaTechLens => BossCharacter.LoadResource(renderer, "Textures.rika_tech_lens.png"),
+                    StageTexture.RikaTechInner => BossCharacter.LoadResource(renderer, "Textures.rika_tech_inner.png"),
+                    StageTexture.RikaTechOuter => BossCharacter.LoadResource(renderer, "Textures.rika_tech_outer.png"),
+                    StageTexture.TriangleArrow => bake(renderer, makeTriangleArrow()),
+                    StageTexture.Solid => bake(renderer, new Image<Rgba32>(8, 8, new Rgba32(255, 255, 255, 255))),
                     StageTexture.HorseHead => bake(renderer, makeHorseHead()),
                     StageTexture.MaskNeutral => bake(renderer, makeMask(0)),
                     StageTexture.MaskOni => bake(renderer, makeMask(1)),
@@ -2839,8 +2871,76 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             StageTexture.CentipedeLeg => makeCentipedeLeg(),
             StageTexture.BigStar => SoftStar.CreateBig(256, 0.6f, Color4.White),
             StageTexture.BigStarGlow => SoftStar.CreateGlow(256, 0.6f, Color4.White),
+            >= StageTexture.RikaGun0 and <= StageTexture.RikaGun5 => resourcePicture($"Textures.rika_minigun_{texture - StageTexture.RikaGun0}.png"),
+            StageTexture.RikaFrame => resourcePicture("Textures.rika_frame.png"),
+            StageTexture.RikaTechLens => resourcePicture("Textures.rika_tech_lens.png"),
+            StageTexture.RikaTechInner => resourcePicture("Textures.rika_tech_inner.png"),
+            StageTexture.RikaTechOuter => resourcePicture("Textures.rika_tech_outer.png"),
+            StageTexture.TriangleArrow => makeTriangleArrow(),
+            StageTexture.Glow => makeGlowPicture(),
+            StageTexture.Solid => new Image<Rgba32>(8, 8, new Rgba32(255, 255, 255, 255)),
             _ => null,
         };
+
+        /// <summary>(Tools/SectionCheck) A picture of the resources, as it is.</summary>
+        private static Image<Rgba32>? resourcePicture(string path)
+        {
+            using var stream = typeof(StageLayer).Assembly.GetManifestResourceStream($"osu.Game.Rulesets.Danmakusu.Resources.{path}");
+            return stream == null ? null : SixLabors.ImageSharp.Image.Load<Rgba32>(stream);
+        }
+
+        /// <summary>(Tools/SectionCheck) A soft white glow, light in the middle and gone at the edge, as <see cref="StageTexture.Glow"/> looks.</summary>
+        private static Image<Rgba32> makeGlowPicture()
+        {
+            const int size = 64;
+            var image = new Image<Rgba32>(size, size);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = MathF.Sqrt((x + 0.5f - size / 2f) * (x + 0.5f - size / 2f) + (y + 0.5f - size / 2f) * (y + 0.5f - size / 2f)) / (size / 2f);
+                    float a = Math.Clamp(1f - d, 0f, 1f);
+                    image[x, y] = new Rgba32(1f, 1f, 1f, a * a);
+                }
+            }
+
+            return image;
+        }
+
+        /// <summary>A triangle pointing right, filling most of a square, white, its edge soft and its rim a little brighter than its body (Rika's arrows, 2026-11-29: tinted blue).</summary>
+        private static Image<Rgba32> makeTriangleArrow()
+        {
+            const int size = 64;
+            var image = new Image<Rgba32>(size, size);
+            Vector2 tip = new Vector2(size - 4f, size / 2f), top = new Vector2(6f, 8f), bottom = new Vector2(6f, size - 8f);
+
+            static float side(Vector2 p, Vector2 a, Vector2 b)
+            {
+                Vector2 edge = b - a;
+                Vector2 normal = Vector2.Normalize(new Vector2(edge.Y, -edge.X));
+                return Vector2.Dot(p - a, normal);
+            }
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    // (how far inside every edge it is: the least of the three, in pixels)
+                    float inside = Math.Min(Math.Min(side(p, tip, top), side(p, top, bottom)), side(p, bottom, tip));
+                    float alpha = Math.Clamp(inside + 0.5f, 0f, 1f);
+
+                    if (alpha <= 0f)
+                        continue;
+
+                    float body = inside < 3f ? 1f : 0.75f; // (the rim brighter)
+                    image[x, y] = new Rgba32(body, body, body, alpha);
+                }
+            }
+
+            return image;
+        }
 
         public void Add(StageTexture texture, Vector2 position, Vector2 size, float degrees, float alpha, Color4 colour, bool additive = false)
         {

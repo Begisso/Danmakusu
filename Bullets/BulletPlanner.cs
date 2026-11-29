@@ -63,6 +63,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             BossMechanic.Gatekeeper, BossMechanic.Bamboo, BossMechanic.Myoga, BossMechanic.Satellites, // (2026-11-25: Sara's gapless rings, Mai Teireida's talismans, Satono's stars, Takane's balls)
             BossMechanic.Cubes, BossMechanic.Pinwheel, // (2026-11-26: Yachie's rings and lattices; Yuiman's arrowheads - what is fired comes out of her points, so the placeholder's spirals doubled what they let out)
             BossMechanic.History, BossMechanic.Beckon, // (2026-11-28: Keine's streams of beam are her act's; Mike's rings of big bullets)
+            BossMechanic.Miniguns, BossMechanic.Petroleum, // (2026-11-29: Rika's miniguns are all she shoots; Yuuma's fans)
         };
 
         /// <summary>Bosses whose spinners shoot their own bullets instead of the spinner's stars (what they turn into: the sets below; talismans otherwise).</summary>
@@ -87,6 +88,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             BossMechanic.Distance, BossMechanic.WellBucket, BossMechanic.KnifeTrail, BossMechanic.Poison, BossMechanic.Mining, // (2026-11-27: Komachi, Kisume, Louise, Medicine, Momoyo)
             BossMechanic.Rooster, BossMechanic.Violin, // (2026-11-27: Kutaka, Lunasa)
             BossMechanic.History, BossMechanic.Harvest, BossMechanic.Beckon, // (2026-11-28: Keine, Minoriko - her spinner's stars are maple leaves -, Mike)
+            BossMechanic.Crossing, BossMechanic.Miniguns, BossMechanic.Illusions, BossMechanic.Petroleum, // (2026-11-29: Chiyuri, Rika, Mamizou, Yuuma)
         };
 
         /// <summary>Of those, the ones whose spinner stars become round bullets, knives, arrowheads, ellipses (hearts: Koishi and Satori; stars: Tenshi; maple leaves: Shizuha).</summary>
@@ -97,6 +99,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             BossMechanic.Creation, BossMechanic.Effigy, // (Shinki's wings and Ubame's dolls shoot them again: what her spinner's stars become)
             BossMechanic.Keyboard, BossMechanic.Vampire, BossMechanic.Surprise, // (2026-11-23: Lyrica's, Kurumi's and Kogasa's spinners shoot basic bullets)
             BossMechanic.Pinwheel, // (2026-11-26: Yuiman's points let them out again)
+            BossMechanic.Crossing, BossMechanic.Illusions, // (2026-11-29: Chiyuri's go out of her wall, Mamizou's pass round the player)
         };
 
         private static readonly HashSet<BossMechanic> knife_spinner_bullets = new HashSet<BossMechanic> { BossMechanic.TimeStop, BossMechanic.FateSpear, BossMechanic.Destruction, BossMechanic.Blades };
@@ -117,6 +120,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             BossMechanic.Gatekeeper, BossMechanic.Bamboo, BossMechanic.Myoga, BossMechanic.Satellites,
             BossMechanic.Cubes,
             BossMechanic.History, BossMechanic.Beckon, // (2026-11-28: Keine's streams, Mike's rings)
+            BossMechanic.Miniguns, BossMechanic.Petroleum, // (2026-11-29: Rika's miniguns, Yuuma's fans)
         };
 
         /// <summary>Bosses with no big beams of their own, in their sections or their spinners (Nazrin, Zanmu, Reisen, Rumia, Flandre; also Doremy and the Akis, by id).</summary>
@@ -4097,6 +4101,12 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
                                         Origin = Vector2.Zero, // (the field puts it where she is as it begins, and it stays there: straight)
                                         FollowsBoss = true,
                                         BossRank = period.Rank,
+                                        // (2026-11-29, "for some reason she is not shooting short laserbeams down": a beam makes its points from its ball's path, and these had none - so none were drawn and
+                                        // none hurt since 2026-11-28. The ball stands at her place all the time it fires; from the bottom of her magic circle, not hidden under her)
+                                        BallPositions = new[] { Vector2.Zero, Vector2.Zero },
+                                        BallTimes = new[] { fire, fire + length },
+                                        PathFromOrigin = true,
+                                        BossOffset = new Vector2(0f, DanmakusuBalance.MAGIC_CIRCLE_RADIUS),
                                         Fan = 1e-4f, // (one beam, the way it is given: not at the player)
                                         FanCentre = MathF.PI / 2f + k * DanmakusuBalance.KISUME_BEAM_FAN_DEGREES * MathF.PI / 180f,
                                         HalfWidth = halfWidth,

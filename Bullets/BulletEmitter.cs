@@ -1135,6 +1135,10 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
                 if ((op.BossOnly && !FollowsBoss && !OwnShot) || Time < op.BornAfter)
                     continue;
 
+                // (Rika's pauses: only what the circles and sliders fire comes from the walls - 2026-11-29)
+                if (op.ObjectsOnly && (FollowsBoss || OwnShot))
+                    continue;
+
 
 
                 if (op.Kind == TrajectoryOpKind.Remove && Sharp)

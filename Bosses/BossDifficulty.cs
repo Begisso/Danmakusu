@@ -163,6 +163,10 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
             [BossMechanic.History] = 4, // Keine Kamishirasawa (2026-11-28: streams of beam from her magic circle; recorded places shoot beams or rings that split at the walls twice)
             [BossMechanic.Harvest] = 4, // Minoriko Aki (2026-11-28: what is on the screen comes again as slow leaves; pairs of beams all round her, the leaves bouncing off them)
             [BossMechanic.Beckon] = 3, // Mike Goutokuji (2026-11-28: big bullets that burst into rings; every tenth bullet big and golden; golden waves burst the big ones)
+            [BossMechanic.Crossing] = 3, // Chiyuri Kitashirakawa (2026-11-29: beams along what goes out of the wall behind her; ten rings of it again, twice as fast, every eight beats)
+            [BossMechanic.Miniguns] = 5, // Rika (2026-11-29: dense bouncing streams across the screen from four miniguns; in her pauses the objects hidden, their shots from the edges, four streams at the player)
+            [BossMechanic.Illusions] = 4, // Mamizou Futatsuiwa (2026-11-29: what passes round the player comes back as slowly homing humans of beam, every eighth bullet too)
+            [BossMechanic.Petroleum] = 4, // Yuuma Toutetsu (2026-11-29: falling fans; a liquid that rises to half the screen and hurts, slowing what falls in)
             [BossMechanic.Violin] = 5, // Lunasa Prismriver (4 until 2026-11-28, when her beams fanned out from her circle and stayed twice as long - one volley always there - cutting every bullet they touch, with osu!mania notes in their gaps; 2026-11-27: five parallel beams at you every eight beats; the objects break into pieces that hurt, cut in two along her beams)
 
             // 5: the hardest there are

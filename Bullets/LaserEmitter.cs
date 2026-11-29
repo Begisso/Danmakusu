@@ -1164,6 +1164,10 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
                 if (op.BossOnly && !FollowsBoss)
                     continue;
 
+                // (Rika's pauses: only the sliders' beams come out of the edges - 2026-11-29)
+                if (op.ObjectsOnly && (FollowsBoss || SpinnerLike))
+                    continue;
+
                 if ((op.Time <= StartTime && !op.Window) || StartTime >= op.BornBefore || op.Time >= EndTime + Lifetime || (op.Window && StartTime > op.End))
                     continue;
 

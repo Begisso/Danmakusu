@@ -38,7 +38,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
             make(8, "chimata_tenkyuu", "Chimata Tenkyuu", 3, BossMechanic.Market, (58, 42, 138, 0.2f), (47, 42, 138, 0.3f), (90, 75, 200, 0.3f), (242, 232, 58, 0.2f)),
             make(9, "chimi_houjuu", "Chimi Houjuu", 5, BossMechanic.None, (106, 138, 184, 0.2f), (244, 226, 232, 0.3f), (216, 48, 40, 0.3f), (220, 228, 240, 0.2f)), // (Touhou 20, 2026-11-22: a placeholder)
             make(10, "chiyari_tenkajin", "Chiyari Tenkajin", 4, BossMechanic.Bloodlust, (168, 58, 138, 0.2f), (58, 42, 122, 0.3f), (168, 216, 160, 0.3f), (106, 42, 144, 0.2f)),
-            make(11, "chiyuri_kitashirakawa", "Chiyuri Kitashirakawa", 5, BossMechanic.None, (200, 160, 48, 0.2f), (232, 192, 48, 0.3f), (248, 246, 240, 0.3f), (62, 74, 136, 0.2f)),
+            make(11, "chiyuri_kitashirakawa", "Chiyuri Kitashirakawa", 5, BossMechanic.Crossing, (200, 160, 48, 0.2f), (232, 192, 48, 0.3f), (248, 246, 240, 0.3f), (62, 74, 136, 0.2f)),
             make(12, "cirno", "Cirno", 1, BossMechanic.Freeze, (58, 106, 224, 0.2f), (111, 168, 232, 0.3f), (90, 106, 208, 0.3f), (168, 216, 240, 0.2f)),
             make(13, "clownpiece", "Clownpiece", 2, BossMechanic.Moon, (216, 72, 111, 0.2f), (240, 160, 74, 0.3f), (216, 64, 63, 0.3f), (74, 88, 184, 0.2f)),
             make(14, "daiyousei", "Daiyousei", 3, BossMechanic.Verdant, (106, 192, 96, 0.2f), (122, 216, 74, 0.3f), (74, 120, 216, 0.3f), (242, 216, 72, 0.2f)),
@@ -125,7 +125,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
             make(95, "reimu_hakurei", "Reimu Hakurei", 4, BossMechanic.FantasySeal, (138, 58, 42, 0.2f), (58, 42, 42, 0.3f), (216, 40, 46, 0.3f), (244, 240, 240, 0.2f)),
             make(96, "reisen_udongein_inaba", "Reisen Udongein Inaba", 5, BossMechanic.Lunatic, (216, 40, 58, 0.2f), (106, 72, 200, 0.3f), (216, 80, 94, 0.3f), (248, 232, 232, 0.2f)),
             make(97, "remilia_scarlet", "Remilia Scarlet", 1, BossMechanic.FateSpear, (216, 40, 58, 0.2f), (138, 138, 216, 0.3f), (248, 216, 224, 0.3f), (216, 40, 64, 0.2f)),
-            make(98, "rika", "Rika", 2, BossMechanic.None, (192, 74, 72, 0.2f), (106, 58, 48, 0.3f), (176, 48, 64, 0.3f), (122, 58, 152, 0.2f)),
+            make(98, "rika", "Rika", 2, BossMechanic.Miniguns, (192, 74, 72, 0.2f), (106, 58, 48, 0.3f), (176, 48, 64, 0.3f), (122, 58, 152, 0.2f)),
             make(99, "rikako_asakura", "Rikako Asakura", 3, BossMechanic.Space, (138, 88, 200, 0.2f), (90, 42, 152, 0.3f), (246, 228, 236, 0.3f), (58, 58, 68, 0.2f)),
             make(100, "rin_kaenbyou", "Rin Kaenbyou", 4, BossMechanic.Kasha, (216, 64, 58, 0.2f), (216, 47, 47, 0.3f), (58, 90, 72, 0.3f), (74, 138, 216, 0.2f)),
             make(101, "ringo", "Ringo", 5, BossMechanic.Dango, (216, 160, 48, 0.2f), (232, 176, 80, 0.3f), (232, 152, 48, 0.3f), (232, 208, 96, 0.2f)),
@@ -180,7 +180,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
             make(150, "yuugenmagan", "YuugenMagan", 3, BossMechanic.EvilEyes, (200, 30, 50, 0.2f), (240, 210, 120, 0.3f), (240, 150, 40, 0.3f), (250, 200, 210, 0.2f)), // (Highly Responsive to Prayers, 2026-11-27; her mechanic the same day)
             make(151, "yuugi_hoshiguma", "Yuugi Hoshiguma", 5, BossMechanic.Shockwave, (216, 160, 48, 0.2f), (240, 192, 96, 0.3f), (244, 240, 240, 0.3f), (200, 74, 104, 0.2f)),
             make(152, "yuuka_kazami", "Yuuka Kazami", 1, BossMechanic.Flowers, (216, 40, 58, 0.2f), (58, 192, 96, 0.3f), (216, 40, 58, 0.3f), (244, 216, 224, 0.2f)),
-            make(153, "yuuma_toutetsu", "Yuuma Toutetsu", 2, BossMechanic.None, (216, 40, 58, 0.2f), (216, 220, 228, 0.3f), (74, 104, 168, 0.3f), (58, 62, 72, 0.2f)),
+            make(153, "yuuma_toutetsu", "Yuuma Toutetsu", 2, BossMechanic.Petroleum, (216, 40, 58, 0.2f), (216, 220, 228, 0.3f), (74, 104, 168, 0.3f), (58, 62, 72, 0.2f)),
             make(154, "yuyuko_saigyouji", "Yuyuko Saigyouji", 3, BossMechanic.ButterflyFans, (216, 112, 168, 0.2f), (240, 160, 192, 0.3f), (106, 138, 216, 0.3f), (63, 63, 154, 0.2f)),
             make(155, "zanmu_nippaku", "Zanmu Nippaku", 4, BossMechanic.Death, (216, 40, 58, 0.2f), (74, 42, 106, 0.3f), (90, 160, 88, 0.3f), (74, 106, 168, 0.2f)),
         };

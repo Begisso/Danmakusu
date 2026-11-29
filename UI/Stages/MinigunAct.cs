@@ -1,0 +1,809 @@
+using System;
+using System.Collections.Generic;
+using osu.Game.Rulesets.Danmakusu.Bullets;
+using osuTK;
+using osuTK.Graphics;
+
+namespace osu.Game.Rulesets.Danmakusu.UI
+{
+    public partial class BulletField
+    {
+        // ======================================================================================================================================================
+        // Rika (2026-11-29, "During attacks 4 Miniguns spawn on wall behind. Minigun preparation sfx 0:19 is warning sound. 0:35 shooting sound in loop (make sure stack up several synced ones on top to make
+        // it louder). Miniguns barells should spin. ... they all shoot parallel, to the opposite wall, blooming and glowing orange ellipses, very dense, spread in 30 degree. However they ricochet from osu
+        // objects and laserbeams. Dim arrea around ellipse bullets. While shooting Rika stays on the position where she initially spawned. During pause Rika is on the centre, miniguns move away and respawn
+        // on the corners pointing at player. ... Miniguns shoot with one stream of ellipse each at player, with 0:01 shooting sounds instead, twice less frequently. Interface shows up blinking, middle area
+        // is transparent, edges are out of playfield slightly. Tech circle during pause also under player, its parts spinning in opposite directions to each other, also four blue triangle arrows around
+        // that tech circle pointing at player too"; the same day: "shake happens during shots", "minigun bullets ricochet from bosses special objects too (like moons, boats, anchors, and others)").
+        // In every attack RIKA_GUNS miniguns (the user's M134, its six barrels drawn turning: StageTexture.RikaGun0..5 shown one after the other every 16 ms while they turn at full speed) slide out of the
+        // wall behind her - the one the line from the player through her meets beyond her, as the attack begins - evenly along it, pointing straight across. They spin up for RIKA_WARN_MS (the spin-up of
+        // the user's chain gun recording, rika_spinup, is the warning) and fire to the end of the attack: each a glowing orange ellipse every RIKA_FIRE_EVERY_BEATS, RIKA_SPEED times a plain bullet's
+        // speed, spread over RIKA_SPREAD_DEGREES (by a golden-ratio walk: no two alike in a row), all parallel, with the looped firing sound (RIKA_LOOP_STACK copies at once, started together) and the screen
+        // shaking. A dark place is drawn under every one. She stands where she came in all through her attacks. In her pauses (not in a spinner) she glides to the middle; the miniguns slide out and come
+        // in again at the four corners, each turned at the player all the time, and fire one stream at the player each, every RIKA_PAUSE_FIRE_EVERY_BEATS, with the other firing sound; the circles and
+        // sliders are hidden, harmless and mute and what they fire comes from the edges inwards (BossOps: FromWalls; BulletField.RikaPauseAt); her interface blinks in over the screen (its middle
+        // see-through, its edges a little past the screen), and her tech circle lies under the player, its outer ring and the ring round the lens turning opposite ways, four blue arrows round it
+        // pointing in. Every ellipse bounces (at most RIKA_BOUNCES times) off what it flies into: the circles while they are shown, the sliders' bodies, every solid beam on the screen, and whatever the
+        // bosses' acts say hurts there - moons, boats, anchors... (BulletField.solidAt) -, worked out frame by frame. A seek back makes the attacks' bullets again from where they were fired (flying
+        // straight, the bounces from then on); the pauses' streams go on from then.
+        // ======================================================================================================================================================
+
+        private sealed class MinigunAct : StageAct
+        {
+            private sealed class Attack
+            {
+                public double Start, Fire, End;
+                public int Wall = -1;
+                public int Made;
+            }
+
+            private sealed class Pause
+            {
+                public double Start, Fire, Stop, End;
+                public int Made;
+            }
+
+            private readonly double beat;
+            private readonly Attack[] attacks;
+            private readonly Pause[] pauses;
+            private readonly List<byte> bounces = new List<byte>();
+            private readonly List<double> objectsChecked = new List<double>();
+            private readonly List<(Vector2 A, Vector2 B, float Half)> solidBeams = new List<(Vector2, Vector2, float)>();
+            private Vector2 spawn;
+            private bool spawnKnown;
+            private double checkedTo = double.NaN;
+            private int firstLive;
+
+            public MinigunAct(BossPeriod period)
+            {
+                Period = period;
+                beat = Math.Max(period.BeatLength, 1);
+
+                var list = new List<Attack>();
+
+                foreach (var (start, end) in BossOps.Attacks(period))
+                {
+                    if (end > start)
+                        list.Add(new Attack { Start = start, End = end, Fire = start + Math.Min(DanmakusuBalance.RIKA_WARN_MS, (end - start) * 0.5) });
+                }
+
+                attacks = list.ToArray();
+
+                var gaps = new List<Pause>();
+
+                if (period.Kind != BossKind.Spinner)
+                {
+                    foreach (var (start, end) in BossOps.PausesWithTail(period))
+                    {
+                        if (end - start >= 1200)
+                            gaps.Add(new Pause { Start = start, Fire = start + 700, Stop = end - 300, End = end });
+                    }
+                }
+
+                pauses = gaps.ToArray();
+                Start = period.Start;
+                End = Math.Max(period.End, pauses.Length > 0 ? pauses[^1].End : period.End) + 12000;
+            }
+
+            private float speed => stageBulletSpeed(Period) * DanmakusuBalance.RIKA_SPEED;
+
+            private static float gunLength(BulletField f) => (f.stageMax.Y - f.stageMin.Y) * DanmakusuBalance.RIKA_GUN_LENGTH;
+
+            private const float gun_aspect = 415f / 1536f; // (the picture's height over its length)
+            private const double slide_ms = 300;
+
+            // ---- where things are ----
+
+            private static Vector2 inward(int wall) => wall switch { 0 => Vector2.UnitX, 1 => -Vector2.UnitX, 2 => Vector2.UnitY, _ => -Vector2.UnitY };
+
+            private static Vector2 onWall(BulletField f, int wall, float along)
+            {
+                Vector2 low = f.stageMin, high = f.stageMax;
+
+                return wall switch
+                {
+                    0 => new Vector2(low.X, low.Y + along * (high.Y - low.Y)),
+                    1 => new Vector2(high.X, low.Y + along * (high.Y - low.Y)),
+                    2 => new Vector2(low.X + along * (high.X - low.X), low.Y),
+                    _ => new Vector2(low.X + along * (high.X - low.X), high.Y),
+                };
+            }
+
+            /// <summary>The wall behind her as seen from the player (0 left, 1 right, 2 top, 3 bottom).</summary>
+            private int wallBehind(BulletField f)
+            {
+                Vector2 boss = spawnKnown ? spawn : f.bossPositionOf(Period), away = boss - f.characterPosition;
+                Vector2 low = f.stageMin, high = f.stageMax;
+                float best = float.PositiveInfinity;
+                int wall = 2;
+
+                void test(int index, float along)
+                {
+                    if (along >= 0f && along < best)
+                    {
+                        best = along;
+                        wall = index;
+                    }
+                }
+
+                if (away.LengthSquared < 1f)
+                    return 2;
+
+                if (away.X < -1e-6f) test(0, (low.X - boss.X) / away.X);
+                if (away.X > 1e-6f) test(1, (high.X - boss.X) / away.X);
+                if (away.Y < -1e-6f) test(2, (low.Y - boss.Y) / away.Y);
+                if (away.Y > 1e-6f) test(3, (high.Y - boss.Y) / away.Y);
+                return wall;
+            }
+
+            /// <summary>Where minigun <paramref name="gun"/> of an attack is at <paramref name="t"/> (its middle) and which way it points; false while it is not there.</summary>
+            private bool attackGun(BulletField f, Attack a, int gun, double t, out Vector2 middle, out Vector2 way)
+            {
+                middle = default;
+                way = default;
+
+                if (a.Wall < 0 || t < a.Start || t > a.End + slide_ms)
+                    return false;
+
+                float length = gunLength(f);
+                way = inward(a.Wall);
+                float shown = smoothStep((t - a.Start) / slide_ms) * (1f - smoothStep((t - a.End) / slide_ms));
+                Vector2 seat = onWall(f, a.Wall, (gun + 0.5f) / DanmakusuBalance.RIKA_GUNS);
+                middle = seat + way * (length * 0.15f - length * (1f - shown)); // (a third of it past the wall; it slides in and out along its way)
+                return true;
+            }
+
+            /// <summary>Where minigun <paramref name="gun"/> is in a pause at <paramref name="t"/> (in its corner, turned at the player); false while it is not there.</summary>
+            private bool pauseGun(BulletField f, Pause p, int gun, double t, Vector2 player, out Vector2 middle, out Vector2 way)
+            {
+                middle = default;
+                way = default;
+
+                if (t < p.Start + slide_ms || t > p.End)
+                    return false;
+
+                Vector2 low = f.stageMin, high = f.stageMax;
+                Vector2 corner = gun switch { 0 => low, 1 => new Vector2(high.X, low.Y), 2 => high, _ => new Vector2(low.X, high.Y) };
+                Vector2 into = Vector2.Normalize((low + high) * 0.5f - corner);
+                float length = gunLength(f);
+                float shown = smoothStep((t - p.Start - slide_ms) / (p.Fire - p.Start - slide_ms)) * (1f - smoothStep((t - p.Stop) / (p.End - p.Stop)));
+                middle = corner + into * (length * 0.35f - length * 1.2f * (1f - shown));
+                Vector2 aim = player - middle;
+                way = aim.LengthSquared > 1f ? Vector2.Normalize(aim) : into;
+                return true;
+            }
+
+            private Attack? attackAt(double t)
+            {
+                foreach (var a in attacks)
+                {
+                    if (t >= a.Start && t <= a.End + slide_ms)
+                        return a;
+                }
+
+                return null;
+            }
+
+            private Pause? pauseAt(double t)
+            {
+                foreach (var p in pauses)
+                {
+                    if (t >= p.Start && t < p.End)
+                        return p;
+                }
+
+                return null;
+            }
+
+            /// <summary>0: not firing; 1: an attack's miniguns fire; 2: a pause's (for the sounds and the shake).</summary>
+            public int FiringAt(double t)
+            {
+                foreach (var a in attacks)
+                {
+                    if (t >= a.Fire && t < a.End)
+                        return 1;
+                }
+
+                foreach (var p in pauses)
+                {
+                    if (t >= p.Fire && t < p.Stop)
+                        return 2;
+                }
+
+                return 0;
+            }
+
+            public float ShakeAt(double t) => FiringAt(t) switch { 1 => DanmakusuBalance.RIKA_SHAKE, 2 => DanmakusuBalance.RIKA_PAUSE_SHAKE, _ => 0f };
+
+            // ---- where she stands ----
+
+            public override bool BossAt(BulletField f, double now, out Vector2 position)
+            {
+                position = default;
+
+                if (f.failed || now < Period.Start || now > Period.End)
+                    return false;
+
+                if (!spawnKnown)
+                {
+                    spawnKnown = true;
+                    spawn = f.bossPositionOf(Period); // (where she came in)
+                }
+
+                if (pauseAt(now) is Pause p)
+                {
+                    // (she glides to the middle, and back as the pause ends)
+                    Vector2 middle = (f.stageMin + f.stageMax) * 0.5f;
+                    float there = smoothStep((now - p.Start) / 400.0) * (1f - smoothStep((now - (p.End - 400)) / 400.0));
+                    position = Vector2.Lerp(spawn, middle, there);
+                    return true;
+                }
+
+                position = spawn;
+                return true;
+            }
+
+            // ---- her bullets ----
+
+            public override void Reset(BulletField f, double time)
+            {
+                ClearBullets();
+                bounces.Clear();
+                objectsChecked.Clear();
+                checkedTo = double.NaN;
+                firstLive = 0;
+
+                if (time < Period.Start)
+                    spawnKnown = false;
+
+                double longest = Vector2.Distance(f.stageMin, f.stageMax) * 1.3f / Math.Max(speed, 1e-4f) + 2000;
+                double every = beat * DanmakusuBalance.RIKA_FIRE_EVERY_BEATS;
+
+                foreach (var a in attacks)
+                {
+                    if (a.Start > time)
+                        a.Wall = -1;
+
+                    a.Made = (int)Math.Max(0, Math.Floor((time - longest - a.Fire) / every)); // (what may still be flying is made again)
+                }
+
+                foreach (var p in pauses)
+                    p.Made = (int)Math.Max(0, Math.Ceiling((time - p.Fire) / (beat * DanmakusuBalance.RIKA_PAUSE_FIRE_EVERY_BEATS)));
+            }
+
+            private void add(BulletField f, double t0, Vector2 from, Vector2 velocity, int seed)
+            {
+                float radius = f.stageBaseRadius(Period);
+                int index = Bullets.Count;
+
+                AddBullet(new StageBullet
+                {
+                    T0 = t0,
+                    P0 = from,
+                    V = velocity,
+                    Legs = new[] { new StageLeg { T = t0, P = from, V = velocity } },
+                    Radius = radius,
+                    Hit = radius * DanmakusuBalance.BULLET_HITBOX_SCALE,
+                    Style = f.comboStyle(seed, true, Period.Rank),
+                    Shape = BulletShape.Ellipse,
+                    Tint = BulletRenderer.TINT_ORANGE,
+                    TintAmount = 1f,
+                    Bloom = 0.85f,
+                    Untraced = true,
+                    Until = t0 + f.stageLife(velocity),
+                });
+
+                if (Bullets.Count > index)
+                {
+                    bounces.Add(0);
+                    objectsChecked.Add(t0);
+                }
+            }
+
+            public override void Update(BulletField f, double now)
+            {
+                if (f.failed || now < Period.Start)
+                    return;
+
+                double every = beat * DanmakusuBalance.RIKA_FIRE_EVERY_BEATS;
+                float spread = DanmakusuBalance.RIKA_SPREAD_DEGREES * MathF.PI / 180f;
+
+                // the attacks: the wall is taken as each begins; the bullets are made a little ahead, so that they are there to be foreseen
+                foreach (var a in attacks)
+                {
+                    if (a.Start > now)
+                        break;
+
+                    if (a.Wall < 0)
+                        a.Wall = wallBehind(f);
+
+                    for (; a.Made < 100000; a.Made++)
+                    {
+                        double t0 = a.Fire + a.Made * every;
+
+                        if (t0 >= a.End || t0 > now + 300)
+                            break;
+
+                        for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
+                        {
+                            attackGun(f, a, gun, t0, out Vector2 middle, out Vector2 way);
+                            float turn = spread * ((a.Made * 0.6180339f + gun * 0.37f) % 1f - 0.5f);
+                            Vector2 velocity = turned(way, turn) * speed;
+                            add(f, t0, middle + way * gunLength(f) * 0.5f, velocity, gun);
+                        }
+                    }
+                }
+
+                // the pauses: one stream from every corner at the player, aimed as each bullet is fired
+                double pauseEvery = beat * DanmakusuBalance.RIKA_PAUSE_FIRE_EVERY_BEATS;
+
+                foreach (var p in pauses)
+                {
+                    if (p.Fire > now)
+                        break;
+
+                    for (; p.Made < 100000; p.Made++)
+                    {
+                        double t0 = p.Fire + p.Made * pauseEvery;
+
+                        if (t0 >= p.Stop || t0 > now)
+                            break;
+
+                        for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
+                        {
+                            if (!pauseGun(f, p, gun, t0, f.characterPosition, out Vector2 middle, out Vector2 way))
+                                continue;
+
+                            add(f, t0, middle + way * gunLength(f) * 0.5f, way * speed, gun);
+                        }
+                    }
+                }
+
+                bounce(f, now);
+            }
+
+            // ---- the bounces ----
+
+            /// <summary>Every flying ellipse that went into something since the last frame bounces off it (at most RIKA_BOUNCES times).</summary>
+            private void bounce(BulletField f, double now)
+            {
+                double from = double.IsNaN(checkedTo) || now < checkedTo ? now : checkedTo;
+                checkedTo = now;
+
+                if (now <= from || Bullets.Count == 0)
+                    return;
+
+                gatherBeams(f);
+                bool others = f.othersOn(now, this);
+
+                while (firstLive < Bullets.Count && Bullets[firstLive].Until < from && bounces[firstLive] == 0)
+                    firstLive++;
+
+                for (int i = firstLive; i < Bullets.Count; i++)
+                {
+                    var b = Bullets[i];
+
+                    if (b.T0 >= now || b.Until < from || bounces[i] >= DanmakusuBalance.RIKA_BOUNCES || b.Legs == null)
+                        continue;
+
+                    double t0 = Math.Max(from, b.T0);
+                    Vector2 a = stageBulletPosition(b, t0), c = stageBulletPosition(b, now);
+                    float r = b.Hit;
+
+                    if (!onScreen(f, c, 20f) && !onScreen(f, a, 20f))
+                        continue;
+
+                    Vector2 at = default, normal = default;
+                    bool hit = hitsBeam(a, c, r, ref at, ref normal) || hitsCircle(f, a, c, r, now, ref at, ref normal) || hitsSlider(f, a, c, r, now, ref at, ref normal);
+
+                    // (the bosses' things: asked every second frame for each bullet, from where it was when it was last asked)
+                    if (!hit && others && ((i + (int)(now / 16)) & 1) == 0)
+                    {
+                        Vector2 last = stageBulletPosition(b, Math.Max(objectsChecked[i], b.T0));
+                        objectsChecked[i] = now;
+                        hit = hitsObject(f, last, c, now, ref at, ref normal);
+
+                        if (hit)
+                            RikaObjectBounces++;
+                    }
+
+                    if (!hit)
+                        continue;
+
+                    var leg = b.Legs[^1];
+
+                    if (Vector2.Dot(leg.V, normal) >= 0f)
+                        continue; // (already going away from it)
+
+                    float u = Vector2.Distance(a, at) / Math.Max(Vector2.Distance(a, c), 1e-4f);
+                    double when = Math.Clamp(t0 + (now - t0) * u, leg.T, now);
+                    Vector2 v = leg.V - 2f * Vector2.Dot(leg.V, normal) * normal;
+                    var legs = new StageLeg[b.Legs.Length + 1];
+                    Array.Copy(b.Legs, legs, b.Legs.Length);
+                    legs[^1] = new StageLeg { T = when, P = at + normal * 0.5f, V = v };
+                    b.Legs = legs;
+                    b.Until = when + f.stageLife(v);
+                    Bullets[i] = b;
+                    bounces[i]++;
+
+                    if (bounces[i] == 1 && (i & 3) == 0)
+                        f.addFlash(when, at, b.Radius * DanmakusuBalance.RICOCHET_FLASH_SIZE * 0.6f);
+                }
+            }
+
+            /// <summary>The solid beams the field drew last frame, as segments (the wood of the trees, see-through previews and fading ends left out).</summary>
+            private void gatherBeams(BulletField f)
+            {
+                solidBeams.Clear();
+
+                for (int k = 0; k < f.drawnBeamCount && k < f.laserInstances.Length; k++)
+                {
+                    var beam = f.laserInstances[k];
+
+                    if (beam.Wood)
+                        continue;
+
+                    for (int p = beam.Start; p + 1 < beam.Start + beam.Count && p + 1 < f.laserPointBuffer.Length; p++)
+                    {
+                        if (f.laserFadePointBuffer[p] < 0.5f || f.laserFadePointBuffer[p + 1] < 0.5f)
+                            continue;
+
+                        float half = Math.Max(f.laserWidthPointBuffer[p], f.laserWidthPointBuffer[p + 1]);
+
+                        if (half > 0.5f)
+                            solidBeams.Add((f.laserPointBuffer[p], f.laserPointBuffer[p + 1], half));
+                    }
+                }
+            }
+
+            private bool hitsBeam(Vector2 a, Vector2 c, float r, ref Vector2 at, ref Vector2 normal)
+            {
+                float minX = Math.Min(a.X, c.X), maxX = Math.Max(a.X, c.X), minY = Math.Min(a.Y, c.Y), maxY = Math.Max(a.Y, c.Y);
+
+                foreach (var (p, q, half) in solidBeams)
+                {
+                    float reach = half + r;
+
+                    if (Math.Max(p.X, q.X) < minX - reach || Math.Min(p.X, q.X) > maxX + reach || Math.Max(p.Y, q.Y) < minY - reach || Math.Min(p.Y, q.Y) > maxY + reach)
+                        continue;
+
+                    if (distanceToSegment(c, p, q) > reach && !crosses(a, c, p, q))
+                        continue;
+
+                    if (distanceToSegment(a, p, q) <= reach)
+                        continue; // (it was in it already: it does not bounce inside)
+
+                    at = entryBeam(a, c, p, q, reach);
+                    Vector2 near = nearestOn(at, p, q), away = at - near;
+                    normal = away.LengthSquared > 1e-6f ? Vector2.Normalize(away) : -Vector2.Normalize(c - a);
+                    RikaBeamBounces++;
+                    return true;
+                }
+
+                return false;
+            }
+
+            private bool hitsCircle(BulletField f, Vector2 a, Vector2 c, float r, double now, ref Vector2 at, ref Vector2 normal)
+            {
+                foreach (var zone in f.circleZones)
+                {
+                    double shown = zone.Source?.TimePreempt ?? 600;
+
+                    if (zone.Time - shown > now)
+                        break; // (in time order)
+
+                    if (now > zone.Time + 50 || f.ObjectsHarmless(zone.Time))
+                        continue;
+
+                    float reach = zone.Radius + r;
+
+                    if (Vector2.DistanceSquared(c, zone.Position) > reach * reach || Vector2.DistanceSquared(a, zone.Position) <= reach * reach)
+                        continue;
+
+                    at = entryCircle(a, c, zone.Position, reach);
+                    Vector2 away = at - zone.Position;
+                    normal = away.LengthSquared > 1e-6f ? Vector2.Normalize(away) : -Vector2.Normalize(c - a);
+                    RikaCircleBounces++;
+                    return true;
+                }
+
+                return false;
+            }
+
+            private bool hitsSlider(BulletField f, Vector2 a, Vector2 c, float r, double now, ref Vector2 at, ref Vector2 normal)
+            {
+                if (f.ObjectsHarmless(now))
+                    return false;
+
+                foreach (var zone in f.sliderZones)
+                {
+                    double shown = zone.Source?.TimePreempt ?? 600;
+
+                    if (zone.StartTime - shown > now)
+                        break; // (in time order)
+
+                    if (now > zone.EndTime || zone.FallSpeed > 0f || zone.Orbit != null || zone.Points.Length == 0)
+                        continue;
+
+                    float reach = zone.Radius + r;
+
+                    if (!nearPath(zone.Points, c, reach) || nearPath(zone.Points, a, reach))
+                        continue;
+
+                    at = entryPath(a, c, zone.Points, reach);
+                    Vector2 near = nearestOnPath(zone.Points, at), away = at - near;
+                    normal = away.LengthSquared > 1e-6f ? Vector2.Normalize(away) : -Vector2.Normalize(c - a);
+                    RikaSliderBounces++;
+                    return true;
+                }
+
+                return false;
+            }
+
+            private bool hitsObject(BulletField f, Vector2 a, Vector2 c, double now, ref Vector2 at, ref Vector2 normal)
+            {
+                if (!f.solidAt(c, now, this) || f.solidAt(a, now, this))
+                    return false;
+
+                at = entrySolid(f, a, c, now);
+
+                // (which way is out: away from where round it is solid)
+                Vector2 inside = Vector2.Zero;
+
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector2 way = new Vector2(MathF.Cos(k * MathF.Tau / 8f), MathF.Sin(k * MathF.Tau / 8f));
+
+                    if (f.solidAt(at + way * 5f, now, this))
+                        inside += way;
+                }
+
+                normal = inside.LengthSquared > 1e-6f ? -Vector2.Normalize(inside) : -Vector2.Normalize(c - a);
+                return true;
+            }
+
+            // (where along a -> c it first gets in: out at a, in at c - halved six times. One of each kind, without lambdas: a lambda that took a loop's variables made an object for every bullet and every
+            // piece of beam, every frame - 194 MB a second on the bench, 2026-11-29)
+            private static Vector2 entryBeam(Vector2 a, Vector2 c, Vector2 p, Vector2 q, float reach)
+            {
+                Vector2 low = a, high = c;
+
+                for (int k = 0; k < 6; k++)
+                {
+                    Vector2 mid = (low + high) * 0.5f;
+
+                    if (distanceToSegment(mid, p, q) <= reach)
+                        high = mid;
+                    else
+                        low = mid;
+                }
+
+                return low;
+            }
+
+            private static Vector2 entryCircle(Vector2 a, Vector2 c, Vector2 centre, float reach)
+            {
+                Vector2 low = a, high = c;
+
+                for (int k = 0; k < 6; k++)
+                {
+                    Vector2 mid = (low + high) * 0.5f;
+
+                    if (Vector2.DistanceSquared(mid, centre) <= reach * reach)
+                        high = mid;
+                    else
+                        low = mid;
+                }
+
+                return low;
+            }
+
+            private static Vector2 entryPath(Vector2 a, Vector2 c, Vector2[] points, float reach)
+            {
+                Vector2 low = a, high = c;
+
+                for (int k = 0; k < 6; k++)
+                {
+                    Vector2 mid = (low + high) * 0.5f;
+
+                    if (nearPath(points, mid, reach))
+                        high = mid;
+                    else
+                        low = mid;
+                }
+
+                return low;
+            }
+
+            private Vector2 entrySolid(BulletField f, Vector2 a, Vector2 c, double now)
+            {
+                Vector2 low = a, high = c;
+
+                for (int k = 0; k < 6; k++)
+                {
+                    Vector2 mid = (low + high) * 0.5f;
+
+                    if (f.solidAt(mid, now, this))
+                        high = mid;
+                    else
+                        low = mid;
+                }
+
+                return low;
+            }
+
+            private static bool onScreen(BulletField f, Vector2 p, float margin)
+                => p.X >= f.stageMin.X - margin && p.X <= f.stageMax.X + margin && p.Y >= f.stageMin.Y - margin && p.Y <= f.stageMax.Y + margin;
+
+            private static bool crosses(Vector2 a, Vector2 b, Vector2 p, Vector2 q)
+            {
+                static float cross(Vector2 u, Vector2 v) => u.X * v.Y - u.Y * v.X;
+                float d1 = cross(q - p, a - p), d2 = cross(q - p, b - p), d3 = cross(b - a, p - a), d4 = cross(b - a, q - a);
+                return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0));
+            }
+
+            private static Vector2 nearestOn(Vector2 x, Vector2 p, Vector2 q)
+            {
+                Vector2 pq = q - p;
+                float u = pq.LengthSquared > 1e-8f ? Math.Clamp(Vector2.Dot(x - p, pq) / pq.LengthSquared, 0f, 1f) : 0f;
+                return p + pq * u;
+            }
+
+            private static bool nearPath(Vector2[] points, Vector2 x, float reach)
+            {
+                if (points.Length == 1)
+                    return Vector2.DistanceSquared(points[0], x) <= reach * reach;
+
+                for (int k = 0; k + 1 < points.Length; k++)
+                {
+                    if (distanceToSegment(x, points[k], points[k + 1]) <= reach)
+                        return true;
+                }
+
+                return false;
+            }
+
+            private static Vector2 nearestOnPath(Vector2[] points, Vector2 x)
+            {
+                Vector2 best = points[0];
+                float bestD = float.MaxValue;
+
+                for (int k = 0; k + 1 < points.Length; k++)
+                {
+                    Vector2 n = nearestOn(x, points[k], points[k + 1]);
+                    float d = Vector2.DistanceSquared(n, x);
+
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        best = n;
+                    }
+                }
+
+                return best;
+            }
+
+            // ---- drawing ----
+
+            /// <summary>How far round the barrels have turned by <paramref name="t"/>, in pictures (six to a barrel's step): up to full speed over the spin-up, and down again after.</summary>
+            private double spinOf(double t)
+            {
+                const double full = 1 / 16.0; // (a picture every 16 ms at full speed)
+
+                foreach (var a in attacks)
+                {
+                    if (t < a.Start || t > a.End + slide_ms)
+                        continue;
+
+                    double up = a.Fire - a.Start;
+                    double u = Math.Min(t - a.Start, up);
+                    double turned = full * u * u / (2 * Math.Max(up, 1));
+                    return turned + full * Math.Max(0, Math.Min(t, a.End) - a.Fire);
+                }
+
+                foreach (var p in pauses)
+                {
+                    if (t >= p.Start && t < p.End)
+                        return full * Math.Max(0, Math.Min(t, p.Stop) - p.Fire);
+                }
+
+                return 0;
+            }
+
+            public override void Draw(BulletField f, double t)
+            {
+                if (f.failed || t < Period.Start)
+                    return;
+
+                float length = gunLength(f);
+                Vector2 size = new Vector2(length, length * gun_aspect);
+                var frame = StageTexture.RikaGun0 + (int)(spinOf(t) % 6);
+                int firing = FiringAt(t);
+
+                // (the dark places under her bullets: under the bullets themselves)
+                float dim = f.stageBaseRadius(Period) * DanmakusuBalance.RIKA_DIM_SIZE * 2f;
+
+                for (int i = firstLive; i < Bullets.Count; i++)
+                {
+                    var b = Bullets[i];
+
+                    if (b.T0 > t || b.Until < t)
+                        continue;
+
+                    Vector2 at = stageBulletPosition(b, t);
+
+                    if (onScreen(f, at, dim))
+                        f.stageOrbs.Add(StageTexture.Glow, at, new Vector2(dim), 0f, DanmakusuBalance.RIKA_DIM_ALPHA, Color4.Black);
+                }
+
+                // the miniguns, and the fire at their muzzles while they shoot
+                if (attackAt(t) is Attack a)
+                {
+                    for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
+                    {
+                        if (attackGun(f, a, gun, t, out Vector2 middle, out Vector2 way))
+                            drawGun(f, frame, middle, way, size, firing == 1, t, gun);
+                    }
+                }
+
+                if (pauseAt(t) is Pause p)
+                {
+                    for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
+                    {
+                        if (pauseGun(f, p, gun, t, f.characterPosition, out Vector2 middle, out Vector2 way))
+                            drawGun(f, frame, middle, way, size, firing == 2, t, gun);
+                    }
+
+                    drawPause(f, p, t);
+                }
+            }
+
+            private static void drawGun(BulletField f, StageTexture frame, Vector2 middle, Vector2 way, Vector2 size, bool fires, double t, int gun)
+            {
+                float degrees = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI + 180f; // (the muzzle is on the left of the picture)
+                f.stageFront.Add(frame, middle, size, degrees, 1f, Color4.White);
+
+                if (!fires)
+                    return;
+
+                // (the muzzle flash: a hot glow that flickers every 30 ms)
+                Vector2 muzzle = middle + way * size.X * 0.5f;
+                float flicker = 0.55f + 0.45f * hash01(gun, (int)(t / 30), 977);
+                float flash = size.Y * 1.6f * (0.7f + 0.5f * flicker);
+                f.stageFront.Add(StageTexture.Glow, muzzle + way * flash * 0.25f, new Vector2(flash), 0f, flicker, new Color4(1f, 0.72f, 0.3f, 1f), additive: true);
+            }
+
+            /// <summary>Her pause: the interface over the screen, blinking in; the tech circle under the player, and the four arrows round it.</summary>
+            private void drawPause(BulletField f, Pause p, double t)
+            {
+                double age = t - p.Start, left = p.End - t;
+
+                // (it blinks in: on and off every 70 ms for the first 560, then stays; it fades out over the last 250)
+                float frame = age < 560 ? ((int)(age / 70) % 2 == 0 ? 1f : 0.15f) : 1f;
+                frame *= DanmakusuBalance.RIKA_FRAME_ALPHA * smoothStep(left / 250.0);
+                f.stageTop.Add(StageTexture.RikaFrame, (f.stageMin + f.stageMax) * 0.5f, (f.stageMax - f.stageMin) * DanmakusuBalance.RIKA_FRAME_OUT, 0f, frame, Color4.White);
+
+                float shown = smoothStep(age / 300.0) * smoothStep(left / 300.0);
+                Vector2 player = f.characterPosition;
+                float across = f.circleRadius * DanmakusuBalance.RIKA_TECH_SIZE;
+                float turn = (float)(t / 1000.0 * DanmakusuBalance.RIKA_TECH_SPIN);
+                f.stageOrbs.Add(StageTexture.RikaTechOuter, player, new Vector2(across), turn, shown, Color4.White);
+                f.stageOrbs.Add(StageTexture.RikaTechInner, player, new Vector2(across), -turn * 1.5f, shown, Color4.White);
+                f.stageOrbs.Add(StageTexture.RikaTechLens, player, new Vector2(across), turn * 0.3f, shown, Color4.White);
+
+                // (four blue arrows round it, pointing in at the player, closing in and out a little)
+                float bob = 1f + 0.08f * MathF.Sin((float)(t / 1000.0 * MathF.Tau * 1.5));
+                float arrow = across * 0.22f;
+                var blue = new Color4(0.35f, 0.65f, 1f, 1f);
+
+                for (int k = 0; k < 4; k++)
+                {
+                    float angle = k * MathF.PI / 2f;
+                    Vector2 way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                    Vector2 at = player + way * (across * 0.5f * DanmakusuBalance.RIKA_ARROW_OUT * bob);
+                    f.stageOrbs.Add(StageTexture.TriangleArrow, at, new Vector2(arrow), angle * 180f / MathF.PI + 180f, shown * 0.95f, blue);
+                }
+            }
+        }
+    }
+}

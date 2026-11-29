@@ -444,7 +444,51 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     laserInstances[i].Bloom = Math.Max(laserInstances[i].Bloom, DanmakusuBalance.LUNA_BLOOM * lunaBlurAt(laserPointBuffer[laserInstances[i].Start + laserInstances[i].Count / 2]));
             }
 
+            drawnBeamCount = beams; // (what Rika's bullets bounce off the next frame)
             renderer.SetLasers(laserPointBuffer, laserWidthPointBuffer, laserDistancePointBuffer, laserFadePointBuffer, pointTotal, laserInstances, beams);
+        }
+
+        /// <summary>How many beams the last frame drew (in <see cref="laserInstances"/>, their points in <see cref="laserPointBuffer"/>): Rika's bullets bounce off the solid ones (2026-11-29).</summary>
+        private int drawnBeamCount;
+
+        /// <summary>
+        /// Is there something solid of the bosses' at <paramref name="p"/> at <paramref name="t"/> - what an act says hurts there (its things: moons, boats, anchors, walls of beam...), the moon, the train - but
+        /// <paramref name="except"/>'s? Asked as the autoplay asks: the character is put there for the question, and back (Rika's bullets bounce off what is solid, 2026-11-29).
+        /// </summary>
+        private bool solidAt(Vector2 p, double t, StageAct except)
+        {
+            Vector2 kept = characterPosition;
+            characterPosition = p;
+
+            try
+            {
+                foreach (var act in stageActs)
+                {
+                    if (ReferenceEquals(act, except) || t < act.Start - 1 || t > Math.Max(act.End, act.MechanicsEnd) + act_linger_ms)
+                        continue;
+
+                    if (act.Hurts(this, t))
+                        return true;
+                }
+
+                return (moons.Length > 0 && touchesMoon(t)) || (trainRings.Length > 0 && touchesTrain(t));
+            }
+            finally
+            {
+                characterPosition = kept;
+            }
+        }
+
+        /// <summary>Is anything of another act's on at <paramref name="t"/> (so that <see cref="solidAt"/> is worth asking)?</summary>
+        private bool othersOn(double t, StageAct except)
+        {
+            foreach (var act in stageActs)
+            {
+                if (!ReferenceEquals(act, except) && t >= act.Start - 1 && t <= Math.Max(act.End, act.MechanicsEnd) + act_linger_ms)
+                    return true;
+            }
+
+            return moons.Length > 0 || trainRings.Length > 0;
         }
 
         /// <summary>Has one of the first <paramref name="n"/> points just read into the buffers been stopped by Zanmu's ripples (it has a step of her grey)?</summary>
@@ -636,6 +680,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         private void addBeamRun(Vector2[] points, float[] widths, float[] distances, int start, int length, LaserEmitter laser, Color4 colour, Color4 border, ref int beams, ref int pointTotal)
         {
             BeamProbe?.Invoke(laser, points, start, length, laserLookBuffer);
+
+            // (the bench's DRAW_BEAMS=1: the map's and the bosses' beams too - 2026-11-29, Kisume's)
+            if (PlainBeamDrawProbe != null)
+                PlainBeamDrawProbe(new List<Vector2>(new ArraySegment<Vector2>(points, start, length)), laser.HalfWidth, border, 1f);
 
             if (pointTotal + length > laserPointBuffer.Length)
             {

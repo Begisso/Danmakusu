@@ -5080,7 +5080,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const double LUNASA_BEAM_BEATS = 8;
         public const float LUNASA_EDGE_MOST_DEGREES = 45f;
         public const float LUNASA_SPREAD_DEGREES = 30f;
-        public const double LUNASA_NOTE_BEATS = 4;
+        public const double LUNASA_NOTE_BEATS = 8; // (4 until 2026-11-29, "osumania conveyor movement speed halved")
         public const float LUNASA_NOTE_STEP_PX = 24f;
         public const int LUNASA_PIECES = 6;
         public const float LUNASA_PIECE_SPEED = 1f;
@@ -5136,5 +5136,80 @@ namespace osu.Game.Rulesets.Danmakusu
         public const double MIKE_WAVE_FIRST_BEATS = 4;
         public const float MIKE_WAVE_SPEED = 2f;
         public const float MIKE_WAVE_WIDTH = 0.6f;
+
+        // Chiyuri Kitashirakawa (2026-11-29): every so many bullets that go out of the wall behind her leave a beam along their way, see-through so long, then solid so long; every so many beats of her
+        // section, after a golden flash on her so long, what went out of it is shot again in so many rings (so long apart), so many times as fast, at most so many bullets
+        public const int CHIYURI_BEAM_EVERY = 8;
+        public const double CHIYURI_BEAM_PREVIEW_BEATS = 1;
+        public const double CHIYURI_BEAM_BEATS = 2;
+        public const double CHIYURI_RESHOOT_EVERY_BEATS = 8;
+        public const double CHIYURI_WARN_BEATS = 2;
+        public const int CHIYURI_RINGS = 10;
+        public const double CHIYURI_RING_GAP_BEATS = 0.25;
+        public const float CHIYURI_SPEED = 2f;
+        public const int CHIYURI_MOST = 640;
+        public const float CHIYURI_FLASH_SIZE = 9f; // (the golden flash: so many circle radii across)
+
+        // Rika (2026-11-29): so many miniguns, so long (ms: the spin-up sound) before they fire, a bullet of each every so many beats, spread over so many degrees, so many times as fast as a plain bullet,
+        // bouncing at most so many times; in her pauses every so many beats (twice as long); a minigun so many times the screen's height long; the dark place under each bullet so many times its size
+        // and so dark; the screen shakes so much (attacks, pauses); so many of the looped sound at once; the interface so much bigger than the screen and so see-through; the tech circle so many circle
+        // radii across, its parts turning so many degrees a second; the four arrows so far out (times its radius)
+        public const int RIKA_GUNS = 4;
+        public const double RIKA_WARN_MS = 2450;
+        public const double RIKA_FIRE_EVERY_BEATS = 0.1;
+        public const float RIKA_SPREAD_DEGREES = 30f;
+        public const float RIKA_SPEED = 1.5f;
+        public const int RIKA_BOUNCES = 3;
+        public const double RIKA_PAUSE_FIRE_EVERY_BEATS = 0.2;
+        public const float RIKA_GUN_LENGTH = 0.26f;
+        public const float RIKA_DIM_SIZE = 5f;
+        public const float RIKA_DIM_ALPHA = 0.45f;
+        public const float RIKA_SHAKE = 0.25f;
+        public const float RIKA_PAUSE_SHAKE = 0.12f;
+        public const int RIKA_LOOP_STACK = 3;
+        public const int RIKA_PAUSE_LOOP_STACK = 2;
+        public const float RIKA_FRAME_OUT = 1.04f;
+        public const float RIKA_FRAME_ALPHA = 0.9f;
+        public const float RIKA_TECH_SIZE = 5f;
+        public const float RIKA_TECH_SPIN = 60f;
+        public const float RIKA_ARROW_OUT = 1.3f;
+
+        // Mamizou Futatsuiwa (2026-11-29): the ring round the player from so many to so many circle radii; every so many beats, after the ring flashes white so long, every second bullet that passed
+        // into it (at most so many) comes out as a human of beam, and every so many-th bullet on the screen too; a human so many plain bullets' radii tall, its beam so thick (times a plain radius),
+        // speeding up over so many beats to so many times a plain bullet's speed, turning towards the player at most so many degrees a beat for so many beats; its limbs swinging so far (radians)
+        public const float MAMIZOU_RING_INNER = 2f;
+        public const float MAMIZOU_RING_OUTER = 4f;
+        public const double MAMIZOU_EVERY_BEATS = 16;
+        public const double MAMIZOU_WARN_BEATS = 2;
+        public const int MAMIZOU_MOST = 24; // (96 on the first bench run: a closed band of them round the player, no way out)
+        public const int MAMIZOU_EVERY_ON_SCREEN = 8;
+        public const int MAMIZOU_MOST_ON_SCREEN = 96;
+        public const float MAMIZOU_HEIGHT = 3.4f;
+        public const float MAMIZOU_LINE = 0.2f;
+        public const double MAMIZOU_ACCEL_BEATS = 4;
+        public const float MAMIZOU_SPEED = 0.5f;
+        public const double MAMIZOU_HOMING_BEATS = 8;
+        public const float MAMIZOU_TURN_DEGREES = 4f;
+        public const float MAMIZOU_WIGGLE = 0.35f;
+
+        // Yuuma Toutetsu (2026-11-29): a fan of so many ellipses so many degrees apart every so many beats of her attacks, falling with a quarter of a dying player's fall; every bullet out of the bottom
+        // raises the liquid so many px (up to half the screen), what is in it is so much as fast; so many half-size (this share) ellipses spout from where something falls in, so fast (times a plain
+        // bullet), over so many degrees; it drains every so many beats; so see-through; its waves: a kick (px/ms), how hard neighbouring columns pull, how hard each is pulled back, how fast they calm
+        public const double YUUMA_FAN_EVERY_BEATS = 2;
+        public const int YUUMA_FAN = 5;
+        public const float YUUMA_FAN_DEGREES = 15f;
+        public const float YUUMA_GRAVITY = DEATH_GRAVITY / 4f;
+        public const float YUUMA_RISE_PX = 0.8f;
+        public const float YUUMA_SLOW = 0.5f;
+        public const int YUUMA_GEYSER = 3;
+        public const float YUUMA_GEYSER_SIZE = 0.5f;
+        public const float YUUMA_GEYSER_SPEED = 1.2f;
+        public const float YUUMA_GEYSER_FAN_DEGREES = 30f;
+        public const double YUUMA_RESET_BEATS = 32;
+        public const float YUUMA_ALPHA = 0.45f;
+        public const float YUUMA_WAVE_KICK = 0.12f;
+        public const float YUUMA_WAVE_STIFF = 0.004f;
+        public const float YUUMA_WAVE_BACK = 0.00005f;
+        public const float YUUMA_WAVE_DAMP = 0.003f;
     }
 }

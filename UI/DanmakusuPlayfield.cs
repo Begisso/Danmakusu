@@ -592,8 +592,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             bool silence = bulletField != null && bulletField.HasSilence;
             bool trumpet = bulletField != null && bulletField.HasTrumpet;
+            bool rika = bulletField != null && bulletField.HasRikaPauses; // (Rika's pauses: hidden altogether, 2026-11-29)
 
-            if (!silence && !trumpet)
+            if (!silence && !trumpet && !rika)
                 return;
 
             double time = Time.Current;
@@ -603,12 +604,13 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 if (drawable is not DrawableOsuHitObject osuObject || drawable.HitObject is not Rulesets.Osu.Objects.OsuHitObject hitObject)
                     continue;
 
-                bool hidden = silence && bulletField!.HitsoundsMuted(hitObject.StartTime);
-                bool green = trumpet && bulletField!.ObjectsHarmless(hitObject.StartTime);
+                bool gone = rika && bulletField!.RikaPauseAt(hitObject.StartTime); // (Rika: not seen at all)
+                bool hidden = gone || (silence && bulletField!.HitsoundsMuted(hitObject.StartTime));
+                bool green = trumpet && bulletField!.MerlinAttackAt(hitObject.StartTime);
                 var tint = green ? merlin_green : Color4.White;
                 double preempt = hitObject.TimePreempt;
                 double fadeOutStart = hitObject.StartTime - preempt + preempt * DanmakusuBalance.LUNA_HIDDEN_FADE_IN_SHARE;
-                float circle = hidden ? 1f - (float)Math.Clamp((time - fadeOutStart) / Math.Max(preempt * DanmakusuBalance.LUNA_HIDDEN_FADE_OUT_SHARE, 1), 0, 1) : 1f;
+                float circle = gone ? 0f : hidden ? 1f - (float)Math.Clamp((time - fadeOutStart) / Math.Max(preempt * DanmakusuBalance.LUNA_HIDDEN_FADE_OUT_SHARE, 1), 0, 1) : 1f;
 
                 if (trumpet)
                     showNumbers(osuObject, !green);
@@ -626,10 +628,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     case DrawableSlider slider:
                     {
                         double end = slider.HitObject.EndTime;
-                        float body = hidden ? 1f - (float)Math.Clamp((time - fadeOutStart) / Math.Max(end - fadeOutStart, 1), 0, 1) : 1f;
+                        float body = gone ? 0f : hidden ? 1f - (float)Math.Clamp((time - fadeOutStart) / Math.Max(end - fadeOutStart, 1), 0, 1) : 1f;
 
-                        // (the tint on the whole slider - its ball, ticks and repeats too -, the fading on its body and head)
-                        slider.Colour = tint;
+                        // (the tint on the whole slider - its ball, ticks and repeats too -, the fading on its body and head; in Rika's pause none of it is seen)
+                        slider.Colour = gone ? new Color4(1f, 1f, 1f, 0.002f) : tint;
                         slider.Body.Colour = new Color4(1f, 1f, 1f, Math.Max(body, 0.002f));
                         slider.HeadCircle.Colour = new Color4(1f, 1f, 1f, Math.Max(circle, 0.002f));
 
@@ -785,10 +787,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     flashlight.SetState(0, 0, Vector2.Zero);
             }
 
-            // Luna Child: no hitsounds while she attacks (the volume of every circle, slider and nested object of the screen is set every frame)
-            if (bulletField != null && bulletField.HasSilence)
+            // Luna Child: no hitsounds while she attacks (the volume of every circle, slider and nested object of the screen is set every frame); Rika: none in her pauses (2026-11-29)
+            if (bulletField != null && (bulletField.HasSilence || bulletField.HasRikaPauses))
             {
-                double volume = bulletField.HitsoundsMuted(time) ? 0 : 1;
+                double volume = (bulletField.HasSilence && bulletField.HitsoundsMuted(time)) || bulletField.RikaPauseAt(time) ? 0 : 1;
 
                 foreach (var drawable in HitObjectContainer.AliveObjects)
                 {

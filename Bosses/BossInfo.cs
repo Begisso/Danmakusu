@@ -39,7 +39,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
         private static readonly HashSet<BossMechanic> placeholder_mechanics = new HashSet<BossMechanic>
         {
             BossMechanic.None, BossMechanic.Density, // (Dolls: Alice's, built 2026-11-20; Distance: Komachi's, built 2026-11-27)
-            BossMechanic.Elixir, BossMechanic.Illusions, // (Frog: Suwako's, built 2026-11-21)
+            BossMechanic.Elixir, // (Frog: Suwako's, built 2026-11-21; Illusions: Mamizou's, built 2026-11-29)
             // (Onbashira: Kanako's, built 2026-11-20; Thunder: Iku's, built 2026-11-24; Psychokinesis: Sumireko's, built 2026-11-25; Poison: Medicine's, built 2026-11-27)
         };
 

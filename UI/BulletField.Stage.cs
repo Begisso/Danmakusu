@@ -2064,6 +2064,30 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                             registerStage(new BeckonAct(this, period));
                         break;
 
+                    case BossMechanic.Crossing:
+                        // Chiyuri: what goes out of the wall behind her, its beams, and her rings of it (2026-11-29)
+                        if (period.End > period.ShootStart)
+                            registerStage(new CrossingAct(this, period));
+                        break;
+
+                    case BossMechanic.Miniguns:
+                        // Rika: her miniguns, where she stands, her pauses (2026-11-29)
+                        if (period.End > period.ShootStart)
+                            registerStage(new MinigunAct(period));
+                        break;
+
+                    case BossMechanic.Illusions:
+                        // Mamizou: the ring round the player and the humans of beam (2026-11-29)
+                        if (period.End > period.ShootStart)
+                            registerStage(new IllusionsAct(period));
+                        break;
+
+                    case BossMechanic.Petroleum:
+                        // Yuuma: her fans, the liquid (2026-11-29)
+                        if (period.End > period.ShootStart)
+                            registerStage(new PetroleumAct(period));
+                        break;
+
                     case BossMechanic.Distance:
                         // Komachi: her stops and the arcs she throws (2026-11-27)
                         if (period.End > period.ShootStart)
@@ -4195,6 +4219,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     shake = Math.Max(shake, sumireko.ShakeAt(now)); // (Sumireko's beam: 2026-11-25)
                 else if (act is SpaceAct rikako)
                     shake = Math.Max(shake, rikako.ShakeAt(now)); // (Rikako's satellite's beam: 2026-11-26)
+                else if (act is MinigunAct rika)
+                    shake = Math.Max(shake, rika.ShakeAt(now)); // (Rika's miniguns while they fire: 2026-11-29, "shake happens during shots")
             }
 
             return Math.Max(shake, trainShake(now));
