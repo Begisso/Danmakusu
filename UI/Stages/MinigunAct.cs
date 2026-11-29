@@ -905,25 +905,27 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             {
                 // (on the top layer, over everything but the HUD: 2026-11-29, "All above")
                 float degrees = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI + 180f; // (the muzzle is on the left of the picture)
+
+                // the muzzle flash first, UNDER the minigun (2026-11-29, "Flashes are below barrel in layer" - an instruction: read as a report the same day and the fire put over the barrel, until
+                // "I ASKED YOU TO PLACE FIRE LAYERS BELOW MINIGUN"): one of the user's nine gun shots, another every 30 ms ("they change very frequently"), its hot core at the muzzle, pointing
+                // out, added over what is under it, with a glow round the muzzle; the minigun and its heat are drawn over both
+                if (fires)
+                {
+                    Vector2 muzzle = middle + way * size.X * 0.5f;
+                    int step = (int)(t / 30);
+                    var flash = StageTexture.RikaFlash0 + (int)(hash01(gun, step, 977) * 9f) % 9;
+                    float high = size.Y * DanmakusuBalance.RIKA_FLASH_SIZE * (0.9f + 0.2f * hash01(gun, step, 978)), wide = high * flash_aspect;
+                    float pointing = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI; // (the flashes point right)
+                    float bright = 0.85f + 0.15f * hash01(gun, step, 979);
+                    f.stageTop.Add(StageTexture.Glow, muzzle, new Vector2(size.Y * 1.4f), 0f, bright * 0.8f, new Color4(1f, 0.78f, 0.45f, 1f), additive: true);
+                    f.stageTop.Add(flash, muzzle + way * wide * 0.35f, new Vector2(wide, high), pointing, bright, Color4.White, additive: true);
+                }
+
                 f.stageTop.Add(frame, middle, size, degrees, 1f, Color4.White);
 
                 // (the barrels' tips glow orange as they heat up - strongest at the muzzle, fading back along the barrels: 2026-11-29, "Barrel tips gradual orange heat")
                 if (heat > 0.01f)
                     f.stageTop.Add(StageTexture.RikaGunHeat, middle, size, degrees, heat * DanmakusuBalance.RIKA_HEAT_GLOW, new Color4(1f, 0.42f, 0.08f, 1f), additive: true);
-
-                if (!fires)
-                    return;
-
-                // (the muzzle flash: one of the user's nine gun shots, another every 30 ms - "they change very frequently" -, pointing out, added over the gun: its hot core a little inside the muzzle
-                // and a glow over the muzzle's face, so that the fire is over the barrel, not behind it - 2026-11-29, "Flashes are below barrel in layer")
-                Vector2 muzzle = middle + way * size.X * 0.5f;
-                int step = (int)(t / 30);
-                var flash = StageTexture.RikaFlash0 + (int)(hash01(gun, step, 977) * 9f) % 9;
-                float high = size.Y * DanmakusuBalance.RIKA_FLASH_SIZE * (0.9f + 0.2f * hash01(gun, step, 978)), wide = high * flash_aspect;
-                float pointing = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI; // (the flashes point right)
-                float bright = 0.85f + 0.15f * hash01(gun, step, 979);
-                f.stageTop.Add(StageTexture.Glow, muzzle, new Vector2(size.Y * 1.4f), 0f, bright * 0.8f, new Color4(1f, 0.78f, 0.45f, 1f), additive: true);
-                f.stageTop.Add(flash, muzzle + way * wide * 0.27f, new Vector2(wide, high), pointing, bright, Color4.White, additive: true);
             }
 
             private const float flash_aspect = 358f / 248f; // (the flashes' pictures, their core 15 % across)
