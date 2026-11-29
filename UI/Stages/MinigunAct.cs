@@ -34,6 +34,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // in the pauses as in the attacks (both 1: 2 px); the tech circle is the user's second picture (glowing blue arcs, three rings turning in turn opposite ways, added); the interface is
         // RIKA_FRAME_OUT_X / _Y times the screen; the pauses' bullets are made 120 ms before they are fired, aimed at the player then (foreseen). The muzzle flashes are the user's nine gun shots
         // (StageTexture.RikaFlash0..8), another every 30 ms, their hot core on the muzzle, RIKA_FLASH_SIZE times the picture's height high, added.
+        // Their bodies hurt like a slider body (Hurts: a box along each, 72 % of the picture's height wide; 2026-11-29, "minigun bodies hit like sliders").
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
@@ -218,6 +219,47 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             }
 
             public float ShakeAt(double t) => FiringAt(t) switch { 1 => DanmakusuBalance.RIKA_SHAKE, 2 => DanmakusuBalance.RIKA_PAUSE_SHAKE, _ => 0f };
+
+            /// <summary>
+            /// The miniguns' bodies hurt like a slider body (2026-11-29, "minigun bodies hit like sliders"): each a box along its way, as long as the picture and as wide as its muzzle and barrels (72 % of
+            /// the picture's height, round the bundle's axis), wherever it is - sliding in and out too. The corners' are turned at where the player really is (not at a place the autoplay asks about).
+            /// </summary>
+            public override bool Hurts(BulletField f, double now)
+            {
+                if (f.failed || now < Period.Start)
+                    return false;
+
+                Vector2 player = f.characterPosition;
+
+                if (attackAt(now) is Attack a)
+                {
+                    for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
+                    {
+                        if (attackGun(f, a, gun, now, out Vector2 middle, out Vector2 way) && inBody(f, player, middle, way))
+                            return true;
+                    }
+                }
+
+                if (pauseAt(now) is Pause p)
+                {
+                    for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
+                    {
+                        if (pauseGun(f, p, gun, now, f.realCharacterPosition, out Vector2 middle, out Vector2 way) && inBody(f, player, middle, way))
+                            return true;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>Is <paramref name="player"/> (with the hitbox) in the body of a minigun at <paramref name="middle"/> pointing <paramref name="way"/>?</summary>
+            private static bool inBody(BulletField f, Vector2 player, Vector2 middle, Vector2 way)
+            {
+                float length = gunLength(f), height = length * gun_aspect, r = DanmakusuBalance.PLAYER_HITBOX_RADIUS;
+                Vector2 across = new Vector2(way.Y, -way.X), d = player - middle;
+                float along = Vector2.Dot(d, way), aside = Vector2.Dot(d, across) - height * -0.011f;
+                return Math.Abs(along) <= length * 0.5f + r && Math.Abs(aside) <= height * 0.36f + r;
+            }
 
             // ---- where she stands ----
 
