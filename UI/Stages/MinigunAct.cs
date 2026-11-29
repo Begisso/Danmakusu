@@ -50,6 +50,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // guns sliding out at Warn (RIKA_WARN_MS before the attack, or as the last attack's guns have slid away), the barrels turning faster and faster from standing still to full speed as it begins
         // (spinOf), and the spin-up sound ending then (an end-aligned cue). The first attack's warning comes before her section does (the act starts then, and her place is fixed as the wall is
         // chosen). In the pause before an attack its guns come out while the corners' still fire; the two kinds turn and glow each their own way.
+        // Round 609 ("Tech Circle Arrows - they are aimed from miniguns to player, distance is kept, only angle and point changes"; "big four arrows pointed at corner as warning before pause phase"):
+        // each of the four blue arrows round the tech circle lies on the line from its corner's minigun (its corner before it comes) to the player, on the gun's side, pointing along it at the
+        // player, as far out as before. Before every pause four big orange arrows (RIKA_CORNER_ARROW) blink for RIKA_ARROW_BEATS until the miniguns slide in, each pointing at its corner; the small
+        // arrows in the corners pointing at the player in the pause's first moments are gone.
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
@@ -1022,8 +1026,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             }
 
             /// <summary>
-            /// Arrows warn where the miniguns will come out (2026-11-29, "Arrow warning about miniguns spawning ... Same for pause phase"): for RIKA_ARROW_BEATS before an attack, one at every place on
-            /// its wall, pointing in the way it will fire, blinking; as a pause begins, one in every corner pointing at the player, until those miniguns fire.
+            /// Arrows warn where the miniguns will come out (2026-11-29, "Arrow warning about miniguns spawning ... Same for pause phase"): for RIKA_ARROW_BEATS before an attack's guns come out, one at
+            /// every place on its wall, pointing in the way it will fire, blinking; for as long before a pause, a big one pointing at every corner (round 609).
             /// </summary>
             private void drawWarnings(BulletField f, double t, Vector2 gunSize)
             {
@@ -1051,22 +1055,25 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     }
                 }
 
+                // (before a pause: four big arrows, each pointing at the corner its minigun will come out of, blinking from RIKA_ARROW_BEATS before the pause until the miniguns slide in - round 609,
+                // "big four arrows pointed at corner as warning before pause phase"; small arrows in the corners pointing at the player from the pause's start until they fired before)
+                float big = gunSize.Y * DanmakusuBalance.RIKA_CORNER_ARROW;
+
                 foreach (var p in pauses)
                 {
-                    if (t < p.Start || t > p.Fire)
+                    if (t < p.Start - warnOf || t > p.Start + slide_ms)
                         continue;
 
-                    double u = (t - p.Start) / (p.Fire - p.Start);
-                    float blink = 0.55f + 0.45f * MathF.Cos((float)(u * Math.PI * 2 * 3));
+                    double u = (t - (p.Start - warnOf)) / (warnOf + slide_ms);
+                    float blink = (0.55f + 0.45f * MathF.Cos((float)(u * Math.PI * 2 * 4))) * smoothStep(u / 0.1);
                     Vector2 low = f.stageMin, high = f.stageMax;
 
                     for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
                     {
                         Vector2 corner = gun switch { 0 => low, 1 => new Vector2(high.X, low.Y), 2 => high, _ => new Vector2(low.X, high.Y) };
                         Vector2 into = Vector2.Normalize((low + high) * 0.5f - corner);
-                        Vector2 at = corner + into * arrow * 1.3f, aim = f.characterPosition - at;
-                        float degrees = aim.LengthSquared > 1f ? MathF.Atan2(aim.Y, aim.X) * 180f / MathF.PI : MathF.Atan2(into.Y, into.X) * 180f / MathF.PI;
-                        f.stageTop.Add(StageTexture.TriangleArrow, at, new Vector2(arrow), degrees, blink, warning);
+                        float degrees = MathF.Atan2(-into.Y, -into.X) * 180f / MathF.PI; // (pointing out, at the corner)
+                        f.stageTop.Add(StageTexture.TriangleArrow, corner + into * big * 0.9f, new Vector2(big), degrees, blink, warning);
                     }
                 }
             }
@@ -1122,17 +1129,22 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 f.stageOrbs.Add(StageTexture.RikaTechInner, player, new Vector2(across), -turn * 1.5f, rings, Color4.White, additive: true);
                 f.stageOrbs.Add(StageTexture.RikaTechLens, player, new Vector2(across), turn * 2f, rings, Color4.White, additive: true);
 
-                // (four blue arrows round it, pointing in at the player, closing in and out a little)
+                // (four blue arrows round it, closing in and out a little: each on the line from its minigun to the player, on the minigun's side, pointing along it at the player - as far out as
+                // ever, only where round it and which way turning with the gun's aim; round 609, "they are aimed from miniguns to player, distance is kept, only angle and point changes")
                 float bob = 1f + 0.08f * MathF.Sin((float)(t / 1000.0 * MathF.Tau * 1.5));
                 float arrow = across * 0.22f;
                 var blue = new Color4(0.35f, 0.65f, 1f, 1f);
+                Vector2 low = f.stageMin, high = f.stageMax;
 
-                for (int k = 0; k < 4; k++)
+                for (int k = 0; k < DanmakusuBalance.RIKA_GUNS; k++)
                 {
-                    float angle = k * MathF.PI / 2f;
-                    Vector2 way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-                    Vector2 at = player + way * (across * 0.5f * DanmakusuBalance.RIKA_ARROW_OUT * bob);
-                    f.stageOrbs.Add(StageTexture.TriangleArrow, at, new Vector2(arrow), angle * 180f / MathF.PI + 180f, shown * 0.95f, blue);
+                    // (from the minigun while it is there, from its corner before it comes)
+                    Vector2 from = pauseGun(f, p, k, t, player, out Vector2 middle, out _) ? middle
+                        : k switch { 0 => low, 1 => new Vector2(high.X, low.Y), 2 => high, _ => new Vector2(low.X, high.Y) };
+                    Vector2 aim = player - from;
+                    Vector2 way = aim.LengthSquared > 1f ? Vector2.Normalize(aim) : new Vector2(MathF.Cos(k * MathF.PI / 2f), MathF.Sin(k * MathF.PI / 2f));
+                    Vector2 at = player - way * (across * 0.5f * DanmakusuBalance.RIKA_ARROW_OUT * bob);
+                    f.stageOrbs.Add(StageTexture.TriangleArrow, at, new Vector2(arrow), MathF.Atan2(way.Y, way.X) * 180f / MathF.PI, shown * 0.95f, blue);
                 }
             }
         }

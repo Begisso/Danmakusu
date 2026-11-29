@@ -86,8 +86,9 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
 
     /// <summary>
     /// Rikako's asteroids (2026-11-26, "During her entire section a lot of asteroids from random playfield sides to random direction with random size and shape (choosen from image, except veeery small
-    /// ones). Bullets ricochet from those asteroids."): one every RIKAKO_ROCK_EVERY_BEATS, from RIKAKO_ROCK_FILL_BEATS before her section begins (so that the screen is full of them as it does, they fade
-    /// in then) to its end. Each comes in from a place of its own on a circle round the middle of the playfield, well outside the screen, and flies through a place of its own near the middle and on out, at
+    /// ones). Bullets ricochet from those asteroids."): one every RIKAKO_ROCK_EVERY_BEATS, from RIKAKO_ROCK_FILL_BEATS before her section begins (0 since round 609: they come in from the edges as it
+    /// begins) to its end. Each comes in from a way of its own round the middle of the playfield - starting just outside the biggest screen there can be, where its way comes into it (round 609; from
+    /// 720 px out before) - and flies through a place of its own near the middle and on out, at
     /// RIKAKO_ROCK_SPEED_LEAST..MOST circle radii a beat, RIKAKO_ROCK_LEAST..MOST_CIRCLES circle radii on its picture's longer side, turning slowly one way or the other; which rock it is, its size, way
     /// and speed are all by its number (a hash), so a seek makes the same ones. The ops (<see cref="TrajectoryOpKind.Rocks"/>) and her act both take them from here.
     /// </summary>
@@ -164,6 +165,14 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
 
                 float speed = circle * (DanmakusuBalance.RIKAKO_ROCK_SPEED_LEAST + (DanmakusuBalance.RIKAKO_ROCK_SPEED_MOST - DanmakusuBalance.RIKAKO_ROCK_SPEED_LEAST) * u(6)) / (float)beat;
                 double gone = born + 2f * (start_distance + size) / Math.Max(speed, 1e-4f);
+
+                // (round 609, "Asteroids move from playfield edges": it starts just outside the biggest screen there can be, where its way comes into it, and is gone as it has left it - from 720 px out
+                // they took long to come in, and the screen was filled before her section, the rocks fading in where they were)
+                if (crossesScreen(start, way, size * 0.6f, out float inAt, out float outAt))
+                {
+                    start += way * inAt;
+                    gone = born + (outAt - inAt + size) / Math.Max(speed, 1e-4f);
+                }
                 float spin = (u(7) < 0.5f ? -1f : 1f) * DanmakusuBalance.RIKAKO_ROCK_SPIN_DEGREES * (0.4f + 0.6f * u(8)) * MathF.PI / 180f / (float)beat;
 
                 list.Add(new Asteroid(born, gone, start, way * speed, size, hit, picture, u(9) * MathF.Tau, spin));
@@ -179,6 +188,33 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             }
 
             return list.ToArray();
+        }
+
+        /// <summary>Where (how far along <paramref name="way"/> from <paramref name="from"/>) a line comes into and leaves the biggest screen there can be, <paramref name="pad"/> round it.</summary>
+        private static bool crossesScreen(Vector2 from, Vector2 way, float pad, out float inAt, out float outAt)
+        {
+            Vector2 middle = new Vector2(256f, 192f), half = SCREEN_HALF + new Vector2(pad);
+            inAt = float.NegativeInfinity;
+            outAt = float.PositiveInfinity;
+
+            for (int axis = 0; axis < 2; axis++)
+            {
+                float p = axis == 0 ? from.X - middle.X : from.Y - middle.Y, w = axis == 0 ? way.X : way.Y, h = axis == 0 ? half.X : half.Y;
+
+                if (MathF.Abs(w) < 1e-9f)
+                {
+                    if (MathF.Abs(p) > h)
+                        return false;
+
+                    continue;
+                }
+
+                float a = (-h - p) / w, b = (h - p) / w;
+                inAt = Math.Max(inAt, Math.Min(a, b));
+                outAt = Math.Min(outAt, Math.Max(a, b));
+            }
+
+            return outAt > inAt && inAt > 0f;
         }
 
         /// <summary>A number in [0, 1) of its own for every (seed, number, salt).</summary>

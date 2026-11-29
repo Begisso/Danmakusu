@@ -29,6 +29,13 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // farthest corner of the screen in RIKAKO_WAVE_BEATS; under it the grid turns solid - softly at the wave's edges - and goes see-through again behind it. Solid, the grid and the beam hurt like a
         // slider body.
         // Where the player is and where she is are taken when a satellite comes and every time it turns, and kept.
+        // Round 609 ("Asteroids move from playfield edges, remove those white steppy outlines from them. Grid previews are more transparent, except for straight laserbeams. Satellite disassembles into
+        // parts after 32 beats (each part hurts, disassemble into body, radar, solar batteries). Big white flash on satellite warning before that. Yuyuko tree flowers release sound plays"): the rocks
+        // come in from just outside the biggest screen from the start of her section on (none before it, no fading in; Bullets/Asteroids.cs), their pictures without the light band round them
+        // (Tools/Bake `defringe`); the grid RIKAKO_GRID_ALPHA 0.075 see-through (the big beam's preview as it was); RIKAKO_BREAK_BEATS after it came a satellite that is still on the screen comes
+        // apart (its End; its beam, grid and waves end with it): over the RIKAKO_BREAK_WARN_BEATS before, a white light flashes on it, brighter and bigger; then a big white flash, Yuyuko's petals'
+        // sound, and its body, radar dish and two solar panels (StageLayer.SATELLITE_PARTS, cut out of its picture by Tools/Bake `satparts`) fly apart - on with its way and out from its middle,
+        // RIKAKO_PART_SPEED circle radii a beat, turning - each hurting along the line it lies on (partTouches).
         // ======================================================================================================================================================
 
         private sealed class SpaceAct : StageAct
@@ -40,6 +47,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 public Vector2 From; // (where it is as it comes, out of the screen)
                 public Vector2 Way; // (the way it flies, for good)
                 public double Gone;
+                public double End; // (when it is over: it comes apart then, or is gone - round 609)
+                public bool Breaks; // (it comes apart before it has left the screen)
                 public readonly List<float> Targets = new List<float>(); // (the way it turns to at every turn: the first is the way it faces as it comes)
             }
 
@@ -124,7 +133,11 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     if (!s.Known)
                         come(f, s);
 
-                    if (now >= s.Gone)
+                    // (it comes apart with the sound of Yuyuko's tree letting its flowers go: round 609)
+                    if (s.Breaks && now >= s.End)
+                        sound(f, now, s.End, "yuyuko_petals", -100000 - k);
+
+                    if (now >= s.End)
                         continue;
 
                     // (every turn whose time has come: at the player as it is then, from where the satellite is)
@@ -138,7 +151,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     // (every wave with Byakuren's beam sound)
                     double every = beat * DanmakusuBalance.RIKAKO_WAVE_EVERY_BEATS;
 
-                    for (int w = 1; s.Came + w * every <= now && s.Came + w * every < s.Gone; w++)
+                    for (int w = 1; s.Came + w * every <= now && s.Came + w * every < s.End; w++)
                         sound(f, now, s.Came + w * every, "touhou_strike", k * 4096 + w);
                 }
 
@@ -170,6 +183,11 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 clip(f, boss, s.Way, pad, out float behind, out float ahead);
                 s.From = boss + s.Way * behind; // (behind is below 0: back along the way)
                 s.Gone = s.Came + (ahead - behind) / Math.Max(speed(f), 1e-4f);
+
+                // (RIKAKO_BREAK_BEATS after it came it comes apart, if it is still on the screen: round 609)
+                double breaks = s.Came + beat * DanmakusuBalance.RIKAKO_BREAK_BEATS;
+                s.Breaks = breaks < s.Gone;
+                s.End = s.Breaks ? breaks : s.Gone;
                 s.Targets.Clear();
                 s.Targets.Add(MathF.Atan2(s.Way.Y, s.Way.X));
                 s.Known = true;
@@ -294,9 +312,55 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 return DanmakusuBalance.RIKAKO_BEAM_ROOT + (1f - DanmakusuBalance.RIKAKO_BEAM_ROOT) * (1f - (1f - x) * (1f - x));
             }
 
-            /// <summary>How much of satellite <paramref name="s"/> is seen at <paramref name="t"/>: it fades in over two beats as it comes, and out over the last beat before it is gone.</summary>
+            /// <summary>
+            /// How much of satellite <paramref name="s"/> is seen at <paramref name="t"/>: it fades in over two beats as it comes, and out over the last beat before it is gone - or is whole until it comes
+            /// apart (its parts are drawn then).
+            /// </summary>
             private float presence(Satellite s, double t)
-                => !s.Known || t < s.Came || t >= s.Gone ? 0f : smoothStep((t - s.Came) / (beat * 2)) * smoothStep((s.Gone - t) / beat);
+                => !s.Known || t < s.Came || t >= s.End ? 0f : smoothStep((t - s.Came) / (beat * 2)) * (s.Breaks ? 1f : smoothStep((s.End - t) / beat));
+
+            // ---- its parts (round 609) ----
+
+            /// <summary>How long its parts are there after it comes apart: until they are well out of every screen.</summary>
+            private double partsLast(BulletField f) => 1400f / Math.Max(f.circleRadius * DanmakusuBalance.RIKAKO_PART_SPEED / (float)beat, 1e-4f);
+
+            /// <summary>
+            /// Where part <paramref name="k"/> (<see cref="StageLayer.SATELLITE_PARTS"/>) of satellite <paramref name="s"/> is at <paramref name="t"/>, how far it is turned (radians, as the picture is turned)
+            /// and how big it is: from where it was in the satellite as it came apart, it flies on with the satellite's way and out from its middle, turning its own way.
+            /// </summary>
+            private void partOf(BulletField f, Satellite s, int k, double t, out Vector2 centre, out float turn, out Vector2 size)
+            {
+                var part = StageLayer.SATELLITE_PARTS[k];
+                float scale = satelliteSize(f) / StageLayer.SATELLITE_PICTURE_WIDTH;
+                float turned = facingOf(s, s.End) - StageLayer.SATELLITE_FORWARD_DEGREES * MathF.PI / 180f;
+                Vector2 offset = rotated(part.Offset * scale, turned);
+                Vector2 apart = offset.LengthSquared > 1f ? Vector2.Normalize(offset) : -s.Way;
+                float since = (float)Math.Max(t - s.End, 0);
+                Vector2 velocity = s.Way * speed(f) + apart * (f.circleRadius * DanmakusuBalance.RIKAKO_PART_SPEED / (float)beat);
+                float spin = (k % 2 == 0 ? 1f : -1f) * (0.7f + 0.2f * k) * DanmakusuBalance.RIKAKO_PART_SPIN_DEGREES * MathF.PI / 180f / (float)beat;
+
+                centre = positionOf(f, s, s.End) + offset + velocity * since;
+                turn = turned + spin * since;
+                size = part.Size * scale;
+            }
+
+            private static Vector2 rotated(Vector2 v, float angle) => new Vector2(v.X * MathF.Cos(angle) - v.Y * MathF.Sin(angle), v.X * MathF.Sin(angle) + v.Y * MathF.Cos(angle));
+
+            /// <summary>Does part <paramref name="k"/> touch the player at <paramref name="p"/> (the line it lies along, as long and as wide as it reaches, a little less)?</summary>
+            private bool partTouches(BulletField f, Satellite s, int k, double t, Vector2 p)
+            {
+                partOf(f, s, k, t, out Vector2 centre, out float turn, out _);
+                var part = StageLayer.SATELLITE_PARTS[k];
+                float scale = satelliteSize(f) / StageLayer.SATELLITE_PICTURE_WIDTH, room = DanmakusuBalance.PLAYER_HITBOX_RADIUS;
+                float lineAngle = turn + part.LineDegrees * MathF.PI / 180f;
+                Vector2 along = new Vector2(MathF.Cos(lineAngle), MathF.Sin(lineAngle)), d = p - centre;
+
+                if (d.LengthSquared > (part.HalfLength * scale + part.HalfWidth * scale + 10f) * (part.HalfLength * scale + part.HalfWidth * scale + 10f))
+                    return false;
+
+                return MathF.Abs(Vector2.Dot(d, along)) <= part.HalfLength * scale * 0.9f + room
+                       && MathF.Abs(d.X * -along.Y + d.Y * along.X) <= part.HalfWidth * scale * 0.85f + room;
+            }
 
             // ---- the beam ----
 
@@ -305,7 +369,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             {
                 into = 0;
 
-                if (!s.Known || t < s.Came || t >= s.Gone)
+                if (!s.Known || t < s.Came || t >= s.End)
                     return 0;
 
                 double every = beat * DanmakusuBalance.RIKAKO_BEAM_EVERY_BEATS;
@@ -350,7 +414,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 {
                     double sent = s.Came + w * every;
 
-                    if (sent >= s.Gone || t >= sent + runs)
+                    if (sent >= s.End || t >= sent + runs)
                         continue;
 
                     waveOf(f, s, sent, t, out Vector2 centre, out float outer);
@@ -395,8 +459,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     }
                 }
 
-                // (the asteroids there now, in her section)
-                float rocksShown = smoothStep((t - Period.Start) / beat) * smoothStep((Period.End - t) / beat);
+                // (the asteroids there now, in her section: they come in from the edges, so they do not fade in - round 609; they fade out as it ends)
+                float rocksShown = t < Period.Start ? 0f : smoothStep((Period.End - t) / beat);
 
                 if (rocksShown > 0.005f)
                 {
@@ -427,6 +491,29 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 foreach (var s in satellites)
                 {
+                    // (come apart: its parts fly apart, a big white flash fading round where it was - round 609)
+                    if (s.Known && s.Breaks && t >= s.End && t < s.End + partsLast(f))
+                    {
+                        for (int k = 0; k < StageLayer.SATELLITE_PARTS.Length; k++)
+                        {
+                            partOf(f, s, k, t, out Vector2 centre, out float turn, out Vector2 partSize);
+                            float reach = Math.Max(partSize.X, partSize.Y);
+
+                            if (centre.X < low.X - reach || centre.X > high.X + reach || centre.Y < low.Y - reach || centre.Y > high.Y + reach)
+                                continue;
+
+                            f.stageFront.Add(StageLayer.SATELLITE_PARTS[k].Texture, centre, partSize, turn * 180f / MathF.PI, 1f, Color4.White);
+                        }
+
+                        float burst = (float)((t - s.End) / beat);
+
+                        if (burst < 1f)
+                        {
+                            float big = satelliteSize(f) * DanmakusuBalance.RIKAKO_BREAK_FLASH_SIZE * (1.2f + 0.8f * burst);
+                            f.stageFront.Add(StageTexture.Glow, positionOf(f, s, s.End), new Vector2(big), 0f, 1f - smoothStep(burst), Color4.White, additive: true);
+                        }
+                    }
+
                     float shown = presence(s, t);
 
                     if (shown <= 0.005f)
@@ -437,11 +524,22 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     float degrees = facingOf(s, t) * 180f / MathF.PI - StageLayer.SATELLITE_FORWARD_DEGREES;
                     f.stageFront.Add(StageTexture.RikakoSatellite, at, new Vector2(size, size * StageLayer.SATELLITE_ASPECT), degrees, shown, Color4.White); // (over its beam: 2026-11-26)
 
+                    // (before it comes apart a white light flashes on it, ever brighter and bigger: the warning - round 609, "Big white flash on satellite warning before that")
+                    double before = s.End - t, warn = beat * DanmakusuBalance.RIKAKO_BREAK_WARN_BEATS;
+
+                    if (s.Breaks && before <= warn)
+                    {
+                        float u = 1f - (float)(before / warn);
+                        float pulse = 0.5f + 0.5f * MathF.Cos((float)(u * Math.PI * 2 * 4));
+                        float light = (0.3f + 0.7f * u) * (0.35f + 0.65f * pulse);
+                        f.stageFront.Add(StageTexture.Glow, at, new Vector2(size * DanmakusuBalance.RIKAKO_BREAK_FLASH_SIZE * (0.6f + 0.4f * u)), 0f, light, Color4.White, additive: true);
+                    }
+
                     for (int w = Math.Max(1, (int)Math.Floor((t - s.Came - runs) / every)); s.Came + w * every <= t; w++)
                     {
                         double sent = s.Came + w * every;
 
-                        if (sent >= s.Gone || t >= sent + runs)
+                        if (sent >= s.End || t >= sent + runs)
                             continue;
 
                         waveOf(f, s, sent, t, out Vector2 centre, out float outer);
@@ -613,7 +711,20 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 foreach (var s in satellites)
                 {
-                    if (!s.Known || now < s.Came || now >= s.Gone)
+                    // (its parts, once it has come apart: each hurts - round 609, "each part hurts")
+                    if (s.Known && s.Breaks && now >= s.End && now < s.End + partsLast(f))
+                    {
+                        for (int k = 0; k < StageLayer.SATELLITE_PARTS.Length; k++)
+                        {
+                            if (partTouches(f, s, k, now, player))
+                            {
+                                RikakoHurtBy = $"part {StageLayer.SATELLITE_PARTS[k].Texture}, {(now - s.End) / 1000:F1} s after it came apart";
+                                return true;
+                            }
+                        }
+                    }
+
+                    if (!s.Known || now < s.Came || now >= s.End)
                         continue;
 
                     Vector2 at = positionOf(f, s, now);
@@ -625,13 +736,19 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     // (the beam: the whole line through it, narrower near it)
                     if (beamAt(s, now, out double into) == 2 && into < beat * (DanmakusuBalance.RIKAKO_BEAM_ON_BEATS - 0.25)
                         && MathF.Abs(lv) <= beamHalf(f) * beamWidthAt(f, lu) * DanmakusuBalance.BULLET_HITBOX_SCALE + room)
+                    {
+                        RikakoHurtBy = "beam";
                         return true;
+                    }
 
                     // (the grid, where a wave is over the player)
                     float nearest = Math.Min(MathF.Abs(lu - gap * MathF.Round(lu / gap)), MathF.Abs(lv - gap * MathF.Round(lv / gap)));
 
                     if (nearest <= gridReach && waveOver(f, s, player, now) >= 0.5f)
+                    {
+                        RikakoHurtBy = "grid";
                         return true;
+                    }
                 }
 
                 return false;

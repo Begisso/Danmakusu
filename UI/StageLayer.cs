@@ -381,6 +381,15 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         RikakoSatellite,
 
         /// <summary>
+        /// The parts Rikako's satellite comes apart into (round 609, "disassemble into body, radar, solar batteries": Resources/Textures/rikako_sat_*.png, cut out of its picture by Tools/Bake `satparts`),
+        /// each its own box of the picture: where it lies in it and its line are <see cref="StageLayer.SATELLITE_PARTS"/>.
+        /// </summary>
+        RikakoSatBody,
+        RikakoSatRadar,
+        RikakoSatPanel0,
+        RikakoSatPanel1,
+
+        /// <summary>
         /// Rikako's asteroids (Resources/Textures/rikako_rock_N.png, cut out of the user's picture of rocks flying apart with Tools/Bake `rocks`: the 16 biggest, less a cluster of crumbs and one with crumbs
         /// stuck to it), each 256 px on its longer side (<see cref="StageLayer.ROCK_SIZES"/>); how far its hit circle reaches is <see cref="Bullets.Asteroids.HIT_SHARES"/>.
         /// </summary>
@@ -721,6 +730,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     >= StageTexture.SekibankiHead0 and <= StageTexture.SekibankiHead11 => BossCharacter.LoadResource(renderer, $"Textures.sekibanki_head_{kind - StageTexture.SekibankiHead0}.png"),
                     StageTexture.RikakoEarth => BossCharacter.LoadResource(renderer, "Textures.rikako_earth.jpg"),
                     StageTexture.RikakoSatellite => BossCharacter.LoadResource(renderer, "Textures.rikako_satellite.png"),
+                    StageTexture.RikakoSatBody => BossCharacter.LoadResource(renderer, "Textures.rikako_sat_body.png"),
+                    StageTexture.RikakoSatRadar => BossCharacter.LoadResource(renderer, "Textures.rikako_sat_radar.png"),
+                    StageTexture.RikakoSatPanel0 => BossCharacter.LoadResource(renderer, "Textures.rikako_sat_panel0.png"),
+                    StageTexture.RikakoSatPanel1 => BossCharacter.LoadResource(renderer, "Textures.rikako_sat_panel1.png"),
                     >= StageTexture.RikakoRock0 and <= StageTexture.RikakoRock13 => BossCharacter.LoadResource(renderer, $"Textures.rikako_rock_{kind - StageTexture.RikakoRock0}.png"),
                     StageTexture.CurseGlyph => BossCharacter.LoadResource(renderer, "Textures.noroiko_curse.png"),
                     StageTexture.YuugenSwirl => BossCharacter.LoadResource(renderer, "Textures.yuugen_swirl.png"),
@@ -1216,6 +1229,22 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
         /// <summary>How big the satellite's picture is for how far its body and panels reach (its longer side over its height).</summary>
         public const float SATELLITE_ASPECT = 371f / 496f;
+
+        /// <summary>The satellite's picture's width, px (its parts are measured in its pixels).</summary>
+        public const float SATELLITE_PICTURE_WIDTH = 496f;
+
+        /// <summary>
+        /// The satellite's parts (round 609; Tools/Bake `satparts rikako_satellite.png ... 250 183 310 230 -55 50 215 235.5 45.5 38`), in the picture's pixels: the middle of the part's box from the
+        /// picture's middle, the box's size (with a pad of 2), and the line it lies along - its angle in the picture (degrees) and how far it reaches along it and across (half length, half width) round
+        /// the box's middle: what hurts.
+        /// </summary>
+        public static readonly (StageTexture Texture, Vector2 Offset, Vector2 Size, float LineDegrees, float HalfLength, float HalfWidth)[] SATELLITE_PARTS =
+        {
+            (StageTexture.RikakoSatBody, new Vector2(-13f, 16f), new Vector2(133f, 140f), 11.3f, 55.0f, 47.2f),
+            (StageTexture.RikakoSatRadar, new Vector2(-32f, 48f), new Vector2(93f, 76f), 20.1f, 41.2f, 27.3f),
+            (StageTexture.RikakoSatPanel0, new Vector2(-144f, -102f), new Vector2(203f, 160f), 34.9f, 104.4f, 28.6f),
+            (StageTexture.RikakoSatPanel1, new Vector2(140f, 103f), new Vector2(209f, 156f), 34.0f, 105.7f, 26.8f),
+        };
 
         /// <summary>The asteroids' pictures, px (256 on the longer side; how far each one's hit circle reaches is <see cref="Bullets.Asteroids.HIT_SHARES"/>).</summary>
         public static readonly Vector2[] ROCK_SIZES =
@@ -2898,6 +2927,12 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             StageTexture.RikaTechInner => resourcePicture("Textures.rika_tech_middle.png"),
             StageTexture.RikaTechOuter => resourcePicture("Textures.rika_tech_outer.png"),
             StageTexture.TriangleArrow => makeTriangleArrow(),
+            StageTexture.RikakoSatellite => resourcePicture("Textures.rikako_satellite.png"),
+            StageTexture.RikakoSatBody => resourcePicture("Textures.rikako_sat_body.png"),
+            StageTexture.RikakoSatRadar => resourcePicture("Textures.rikako_sat_radar.png"),
+            StageTexture.RikakoSatPanel0 => resourcePicture("Textures.rikako_sat_panel0.png"),
+            StageTexture.RikakoSatPanel1 => resourcePicture("Textures.rikako_sat_panel1.png"),
+            >= StageTexture.RikakoRock0 and <= StageTexture.RikakoRock13 => resourcePicture($"Textures.rikako_rock_{texture - StageTexture.RikakoRock0}.png"),
             StageTexture.Glow => makeGlowPicture(),
             StageTexture.Solid => new Image<Rgba32>(8, 8, new Rgba32(255, 255, 255, 255)),
             _ => null,

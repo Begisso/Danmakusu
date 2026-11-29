@@ -4859,7 +4859,7 @@ namespace osu.Game.Rulesets.Danmakusu
 
         public const float RIKAKO_ROCK_BIG = 2f;
 
-        public const double RIKAKO_ROCK_FILL_BEATS = 32; // (16 until 2026-11-26: they fly half as fast, and take twice as long to fill the screen)
+        public const double RIKAKO_ROCK_FILL_BEATS = 0; // (round 609, "Asteroids move from playfield edges": none before her section, every one comes in from the edges - the screen was filled, and they faded in where they were; 32 until then, 16 until 2026-11-26)
         public const float RIKAKO_ROCK_LEAST_CIRCLES = 0.625f; // (2.5 until 2026-11-26: "all asteroids sizes and speeds are halved"; 1.25 until 2026-11-27, "size halved")
         public const float RIKAKO_ROCK_MOST_CIRCLES = 1.5f; // (6 until 2026-11-26; 3 until 2026-11-27)
         public const float RIKAKO_ROCK_SPEED_LEAST = 0.375f; // (0.75 until 2026-11-26)
@@ -4910,7 +4910,19 @@ namespace osu.Game.Rulesets.Danmakusu
         /// </summary>
         public const float RIKAKO_GRID_CIRCLES = 4f;
 
-        public const float RIKAKO_GRID_ALPHA = 0.15f;
+        public const float RIKAKO_GRID_ALPHA = 0.075f; // (0.15 until round 609, "Grid previews are more transparent, except for straight laserbeams": the big beam's preview as it was)
+
+        /// <summary>
+        /// Rikako (round 609, "Satellite disassembles into parts after 32 beats (each part hurts, disassemble into body, radar, solar batteries). Big white flash on satellite warning before that"): this
+        /// many beats after it came a satellite comes apart; over this many beats before, a white light flashes on it, this many times its size; its parts fly apart at this many circle radii a beat
+        /// (with the way it flew), turning about this many degrees a beat.
+        /// </summary>
+        public const double RIKAKO_BREAK_BEATS = 32;
+
+        public const double RIKAKO_BREAK_WARN_BEATS = 2;
+        public const float RIKAKO_BREAK_FLASH_SIZE = 3f;
+        public const float RIKAKO_PART_SPEED = 2f;
+        public const float RIKAKO_PART_SPIN_DEGREES = 30f;
         public const double RIKAKO_WAVE_EVERY_BEATS = 8;
         public const double RIKAKO_WAVE_BEATS = 8;
         public const float RIKAKO_WAVE_CIRCLES = 8f;
@@ -5184,6 +5196,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const float RIKA_TECH_SPIN = 60f;
         public const float RIKA_TECH_ALPHA = 0.5f; // (the tech circle's rings so see-through: whole until round 605, "Tech circle transparent")
         public const float RIKA_ARROW_OUT = 1.3f;
+        public const float RIKA_CORNER_ARROW = 2.2f; // (round 609, "big four arrows pointed at corner as warning before pause phase": the corners' arrows so many times the minigun's picture's height, twice the walls')
 
         // Mamizou Futatsuiwa (2026-11-29): the ring round the player from so many to so many circle radii; every so many beats, after the ring flashes white so long, every second bullet that passed
         // into it (at most so many) comes out as a human of beam, and every so many-th bullet on the screen too; a human so many plain bullets' radii tall, its beam so thick (times a plain radius),

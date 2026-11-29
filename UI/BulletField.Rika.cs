@@ -48,6 +48,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
         public static bool YuumaProbing;
 
+        /// <summary>(the bench, HIT_TIMES=1) What of Rikako's hurt last: a part of a satellite, its beam or its grid (round 609).</summary>
+        public static string RikakoHurtBy = "";
+
         /// <summary>Rika's bullets bounce once the frame's beams are drawn, so that they know where the beams are now (they go through them, 2026-11-29).</summary>
         private void bounceRikaBullets(double now)
         {
