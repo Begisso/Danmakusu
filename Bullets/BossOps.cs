@@ -434,9 +434,12 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
 
                             // (a beam is turned as a whole: every slice of a beam that starts in the pause, however long it goes on - one that began before it is left alone, or its slices would be
                             // joined across the screen from the slider to the wall; 2026-11-29, a hit at the moment her first pause began)
+                            // (they come out RIKA_BEAM_INSET inside the screen - not just past it, under her interface's solid edges, where a slow slider beam stayed hidden for most of the pause:
+                            // 2026-11-29, "slider laserbeams are not spawning during rika phase?")
                             beams.Add(new TrajectoryOp
                             {
-                                Kind = TrajectoryOpKind.FromWalls, Time = start, End = double.MaxValue, Window = true, WholeBeams = true, BornAfter = start, BornBefore = end, ObjectsOnly = true, Radius = 4f,
+                                Kind = TrajectoryOpKind.FromWalls, Time = start, End = double.MaxValue, Window = true, WholeBeams = true, BornAfter = start, BornBefore = end, ObjectsOnly = true,
+                                Radius = -DanmakusuBalance.RIKA_BEAM_INSET,
                             });
                         }
 

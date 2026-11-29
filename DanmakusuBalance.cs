@@ -5164,6 +5164,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const float RIKA_GUN_LENGTH = 0.648f; // (the muzzle, the barrels and the clamp, so many screen heights long: 1.04 for the whole gun until the housing was cut off, 2026-11-29, "Right part should be removed" - the same size, "4x size overall")
         public const float RIKA_GUN_REACH = 0.208f; // (its muzzle so many screen heights in from its wall or corner: 0.416 until then, "Push miniguns twice further to wall")
         public const double RIKA_ARROW_BEATS = 2; // (arrows warn where they will come out so long before an attack)
+        public const float RIKA_BEAM_INSET = 30f; // (in her pauses the sliders' beams come out so many px inside the screen, along their way: clear of her interface's edges)
         public const double RIKA_HEAT_MS = 1500; // (the barrels' tips heat up: to 63 % in so long; and cool down)
         public const double RIKA_COOL_MS = 1200;
         public const float RIKA_HEAT_GLOW = 0.9f;
