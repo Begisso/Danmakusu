@@ -51,6 +51,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// <summary>(the bench, HIT_TIMES=1) What of Rikako's hurt last: a part of a satellite, its beam or its grid (round 609).</summary>
         public static string RikakoHurtBy = "";
 
+        /// <summary>(the bench, RIKAKO_ARROWS=1 with DRAW_AT) Told of every arrow where a rock will come in, at the moment drawn: the screen, where it comes in, its way, where the arrow is.</summary>
+        public static Action<string>? RikakoArrowProbe;
+
         /// <summary>Rika's bullets bounce once the frame's beams are drawn, so that they know where the beams are now (they go through them, 2026-11-29).</summary>
         private void bounceRikaBullets(double now)
         {
@@ -162,7 +165,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             {
                 var channel = loop.GetChannel();
                 channel.Looping = true;
-                channel.Volume.Value = 1.0;
+                channel.Volume.Value = wanted == 1 ? DanmakusuBalance.RIKA_FIRE_VOLUME : 1.0; // (the attacks' a little quieter: round 611)
                 rikaChannels.Add(channel);
             }
 

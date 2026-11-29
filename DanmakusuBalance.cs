@@ -4868,6 +4868,14 @@ namespace osu.Game.Rulesets.Danmakusu
         public const int RIKAKO_ROCK_BOUNCES = 4;
 
         /// <summary>
+        /// Rikako (round 610, "Asteroids should hit like sliders. Arrow warning on point of spawn"): a rock hurts like a slider body within this share of its hit circle (a circle of its own area: a
+        /// rock is not round); an arrow blinks where it will come into the screen over this many beats before.
+        /// </summary>
+        public const float RIKAKO_ROCK_HURT_SHARE = 0.9f;
+
+        public const double RIKAKO_ROCK_WARN_BEATS = 2;
+
+        /// <summary>
         /// Rikako Asakura: her satellite is this many circle radii on its picture's longer side and flies this many circle radii a beat; it turns to the player every this many beats (over as long); a beam
         /// this many circle radii to each side of its middle line, both ways, every this many beats: a see-through preview this many beats, then solid this many, with the Master Spark's sound and a shake
         /// this strong.
@@ -4917,7 +4925,7 @@ namespace osu.Game.Rulesets.Danmakusu
         /// many beats after it came a satellite comes apart; over this many beats before, a white light flashes on it, this many times its size; its parts fly apart at this many circle radii a beat
         /// (with the way it flew), turning about this many degrees a beat.
         /// </summary>
-        public const double RIKAKO_BREAK_BEATS = 32;
+        public const double RIKAKO_BREAK_BEATS = 64; // (32 until round 610, "Satellite duration 64 beats")
 
         public const double RIKAKO_BREAK_WARN_BEATS = 2;
         public const float RIKAKO_BREAK_FLASH_SIZE = 3f;
@@ -5188,6 +5196,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const float RIKA_SHAKE = 1f; // (0.25 until then: the shake of the stages is 1..2 px)
         public const float RIKA_PAUSE_SHAKE = 1f; // (0.12 until then, "Shake happens when shoot in this phase too")
         public const int RIKA_LOOP_STACK = 3;
+        public const double RIKA_FIRE_VOLUME = 0.75; // (each of the attacks' stacked copies: 1 until round 611, "slightly quiter attack machine gun sound" - three at 0.75 are 2.25 times one, about 2.5 dB down from 3)
         public const int RIKA_PAUSE_LOOP_STACK = 2;
         public const float RIKA_FRAME_OUT_X = 1.13f; // (1.04 both ways until then, "Push interface further to edge": its neon lines a few px in from the edges)
         public const float RIKA_FRAME_OUT_Y = 1.09f; // (1.25 for the first picture: the user's sharp one has its inner line nearer its top and bottom)

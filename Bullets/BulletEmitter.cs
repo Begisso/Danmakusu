@@ -1522,6 +1522,52 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             }
         }
 
+        /// <summary>
+        /// (Rika's pauses, round 612: "Why are bullets spawning on the middle during rika pause phase") Do this ring's bullets start where their way would have taken them out of the screen, and fly
+        /// back in? What the circles and sliders fire in her pause does (BossOps' FromWalls), but a ricocheting or a pulled ring does not go through its ops - its stars and arrowheads came out of
+        /// the hidden objects in the middle: it starts so itself (<see cref="firstFlight"/>).
+        /// </summary>
+        public bool StartsAtWall
+        {
+            get
+            {
+                if (Ops == null || Area == null || !(Ricochet || Homing))
+                    return false;
+
+                foreach (var op in Ops)
+                {
+                    if (op.Kind == TrajectoryOpKind.FromWalls && !op.WholeBeams && Time >= op.Time && Time <= op.End && Time >= op.BornAfter && Time <= op.BornBefore && !(op.ObjectsOnly && OwnShot))
+                        return true;
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>Where a bullet of a ricocheting or pulled ring starts flying, and which way: as it is fired, or - <see cref="StartsAtWall"/> - from just inside the edge its way would have left by, back in.</summary>
+        private void firstFlight(Vector2 spawn, Vector2 d, float scale, out Vector2 flyFrom, out Vector2 way)
+        {
+            flyFrom = spawn + d * (SpawnRadius * scale);
+            way = d;
+
+            if (!StartsAtWall)
+                return;
+
+            Vector2 min = Area!.Min, max = Area.Max;
+            float reach = float.PositiveInfinity;
+
+            if (d.X > 1e-6f) reach = Math.Min(reach, (max.X - flyFrom.X) / d.X);
+            if (d.X < -1e-6f) reach = Math.Min(reach, (min.X - flyFrom.X) / d.X);
+            if (d.Y > 1e-6f) reach = Math.Min(reach, (max.Y - flyFrom.Y) / d.Y);
+            if (d.Y < -1e-6f) reach = Math.Min(reach, (min.Y - flyFrom.Y) / d.Y);
+
+            if (float.IsInfinity(reach))
+                return;
+
+            flyFrom += d * Math.Max(reach - 1f, 0f);
+            way = -d;
+        }
+
         private void ensureHoming()
         {
             if (!double.IsNaN(homingTime))
@@ -1536,8 +1582,9 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             for (int b = 0; b < Count; b++)
             {
                 float scale = RadialScales == null ? 1f : RadialScales[b];
-                homingPosition[b] = homingPrevious[b] = (Origins != null ? Origins[b] : Origin) + Directions[b] * (SpawnRadius * scale);
-                homingVelocity[b] = Directions[b] * (Speed * scale);
+                firstFlight(Origins != null ? Origins[b] : Origin, Directions[b], scale, out Vector2 flyFrom, out Vector2 way); // (from the wall in Rika's pauses: round 612)
+                homingPosition[b] = homingPrevious[b] = flyFrom;
+                homingVelocity[b] = way * (Speed * scale);
             }
 
             homingTime = Time;
@@ -2070,7 +2117,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             Vector2 size = Vector2.ComponentMax(area.Max - min, new Vector2(1f));
 
             // a bullet that something has pushed flies on from where it was pushed, in the direction it was given, and keeps the ricochets it had left
-            Vector2 flyFrom = spawn + d * (SpawnRadius * scale);
+            firstFlight(spawn, d, scale, out Vector2 flyFrom, out d); // (from the wall in Rika's pauses: round 612)
             float travelled = Speed * scale;
             double flightAge = time - Time;
             int maxBounces = bounceLimit;
@@ -2151,7 +2198,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
             Vector2 min = area.Min;
             Vector2 size = Vector2.ComponentMax(area.Max - min, new Vector2(1f));
 
-            Vector2 flyFrom = (Origins != null ? Origins[bullet] : Origin) + d * (SpawnRadius * scale);
+            firstFlight(Origins != null ? Origins[bullet] : Origin, d, scale, out Vector2 flyFrom, out d);
             float travelled = Speed * scale;
             double age = time - Time;
             int max = bounceLimit;
@@ -2193,7 +2240,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
         {
             Vector2 d = Directions[bullet];
             float scale = RadialScales == null ? 1f : RadialScales[bullet];
-            Vector2 flyFrom = (Origins != null ? Origins[bullet] : Origin) + d * (SpawnRadius * scale);
+            firstFlight(Origins != null ? Origins[bullet] : Origin, d, scale, out Vector2 flyFrom, out d);
             float travelled = Speed * scale;
 
             if (Deflections != null && Deflections.TryGetValue(bullet, out var pushed))

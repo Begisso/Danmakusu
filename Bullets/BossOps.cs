@@ -428,8 +428,11 @@ namespace osu.Game.Rulesets.Danmakusu.Bullets
                         if (period.Kind == BossKind.Spinner)
                             break;
 
-                        foreach (var (start, end) in PausesWithTail(period))
+                        foreach (var (pauseStart, end) in PausesWithTail(period))
                         {
+                            // (from a few ms before the pause: the object at its very start fires a fraction of a ms before it, and its bullets came out of the middle - round 612, "Why are bullets
+                            // spawning on the middle during rika pause phase")
+                            double start = pauseStart - 5;
                             bullets.Add(new TrajectoryOp { Kind = TrajectoryOpKind.FromWalls, Time = start, End = end, Window = true, BornAfter = start, ObjectsOnly = true, SkipSharp = true, Radius = 4f });
 
                             // (a beam is turned as a whole: every slice of a beam that starts in the pause, however long it goes on - one that began before it is left alone, or its slices would be

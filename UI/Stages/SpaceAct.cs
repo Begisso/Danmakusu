@@ -36,6 +36,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // apart (its End; its beam, grid and waves end with it): over the RIKAKO_BREAK_WARN_BEATS before, a white light flashes on it, brighter and bigger; then a big white flash, Yuyuko's petals'
         // sound, and its body, radar dish and two solar panels (StageLayer.SATELLITE_PARTS, cut out of its picture by Tools/Bake `satparts`) fly apart - on with its way and out from its middle,
         // RIKAKO_PART_SPEED circle radii a beat, turning - each hurting along the line it lies on (partTouches).
+        // Round 610 ("Asteroids should hit like sliders. Arrow warning on point of spawn. Satellite disassemble- Body flies backwards, radar forwards. Satellite duration 64 beats"): a rock hurts like a
+        // slider body within RIKAKO_ROCK_HURT_SHARE of its hit circle, in her section (it was harmless); over RIKAKO_ROCK_WARN_BEATS before it comes into the screen two orange arrows blink where it
+        // will (entersScreen), the second smaller one ahead, pointing the way it flies; a satellite comes apart RIKAKO_BREAK_BEATS 64 after it came (32 before), its body flying backwards - away from
+        // the way it faced, its dish's side - and its dish forwards, its panels out to the sides as before.
         // ======================================================================================================================================================
 
         private sealed class SpaceAct : StageAct
@@ -332,9 +336,18 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             {
                 var part = StageLayer.SATELLITE_PARTS[k];
                 float scale = satelliteSize(f) / StageLayer.SATELLITE_PICTURE_WIDTH;
-                float turned = facingOf(s, s.End) - StageLayer.SATELLITE_FORWARD_DEGREES * MathF.PI / 180f;
+                float facing = facingOf(s, s.End);
+                float turned = facing - StageLayer.SATELLITE_FORWARD_DEGREES * MathF.PI / 180f;
                 Vector2 offset = rotated(part.Offset * scale, turned);
-                Vector2 apart = offset.LengthSquared > 1f ? Vector2.Normalize(offset) : -s.Way;
+                Vector2 forward = new Vector2(MathF.Cos(facing), MathF.Sin(facing)); // (the way it faced - its dish's side)
+
+                // (the body backwards, the radar dish forwards, the panels out from its middle: round 610, "Body flies backwards, radar forwards")
+                Vector2 apart = part.Texture switch
+                {
+                    StageTexture.RikakoSatBody => -forward,
+                    StageTexture.RikakoSatRadar => forward,
+                    _ => offset.LengthSquared > 1f ? Vector2.Normalize(offset) : -s.Way,
+                };
                 float since = (float)Math.Max(t - s.End, 0);
                 Vector2 velocity = s.Way * speed(f) + apart * (f.circleRadius * DanmakusuBalance.RIKAKO_PART_SPEED / (float)beat);
                 float spin = (k % 2 == 0 ? 1f : -1f) * (0.7f + 0.2f * k) * DanmakusuBalance.RIKAKO_PART_SPIN_DEGREES * MathF.PI / 180f / (float)beat;
@@ -484,6 +497,36 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     }
                 }
 
+                // (an arrow blinks where each rock will come into the screen, pointing the way it flies, over RIKAKO_ROCK_WARN_BEATS before - they hurt since round 610, "Arrow warning on point of
+                // spawn")
+                {
+                    double warnMs = beat * DanmakusuBalance.RIKAKO_ROCK_WARN_BEATS;
+                    var warning = new Color4(1f, 0.42f, 0.15f, 1f);
+
+                    for (int r = firstRock(t); r < rocks.Length && rocks[r].Born <= t + warnMs; r++)
+                    {
+                        var rock = rocks[r];
+
+                        if (rock.Born < Period.Start || rock.Born >= Period.End || !entersScreen(rock, low, high, out double comes, out Vector2 where))
+                            continue;
+
+                        double before = comes - t;
+
+                        if (before <= 0 || before > warnMs)
+                            continue;
+
+                        float u = 1f - (float)(before / warnMs);
+                        float blink = (0.55f + 0.45f * MathF.Cos(u * MathF.PI * 2f * 3f)) * smoothStep(u / 0.15);
+                        float arrow = Math.Clamp(rock.Size * 0.6f, f.circleRadius, f.circleRadius * 2.2f);
+                        Vector2 way = rock.Velocity.LengthSquared > 1e-12f ? Vector2.Normalize(rock.Velocity) : Vector2.UnitX;
+                        Vector2 at = new Vector2(Math.Clamp(where.X, low.X + arrow * 0.7f, high.X - arrow * 0.7f), Math.Clamp(where.Y, low.Y + arrow * 0.7f, high.Y - arrow * 0.7f));
+                        float degrees = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI;
+                        f.stageTop.Add(StageTexture.TriangleArrow, at, new Vector2(arrow), degrees, blink, warning);
+                        f.stageTop.Add(StageTexture.TriangleArrow, at + way * arrow * 0.9f, new Vector2(arrow * 0.75f), degrees, blink * 0.7f, warning); // (a smaller one ahead: which way it points shows, as Rika's walls')
+                        RikakoArrowProbe?.Invoke($"rock {r}: screen ({low.X:F0},{low.Y:F0})-({high.X:F0},{high.Y:F0}), comes in at {comes:F0} at ({where.X:F0},{where.Y:F0}), way ({way.X:F2},{way.Y:F2}), arrow at ({at.X:F0},{at.Y:F0})");
+                    }
+                }
+
                 // (the satellites and their waves)
                 var grey = new Color4(0.72f, 0.74f, 0.78f, 1f);
                 double every = beat * DanmakusuBalance.RIKAKO_WAVE_EVERY_BEATS, runs = beat * DanmakusuBalance.RIKAKO_WAVE_BEATS;
@@ -498,6 +541,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         {
                             partOf(f, s, k, t, out Vector2 centre, out float turn, out Vector2 partSize);
                             float reach = Math.Max(partSize.X, partSize.Y);
+
+                            if (RikakoArrowProbe != null)
+                            {
+                                // (the bench: how far the part has gone along the way the satellite faced, and across it, since it came apart - less its own place in it and the satellite's drift)
+                                partOf(f, s, k, s.End, out Vector2 was, out _, out _);
+                                Vector2 moved = centre - was - s.Way * speed(f) * (float)(t - s.End);
+                                float facing = facingOf(s, s.End);
+                                Vector2 forward = new Vector2(MathF.Cos(facing), MathF.Sin(facing));
+                                RikakoArrowProbe($"part {StageLayer.SATELLITE_PARTS[k].Texture}: {Vector2.Dot(moved, forward):F0} px forwards, {moved.X * -forward.Y + moved.Y * forward.X:F0} across, {(t - s.End) / 1000:F1} s after it came apart");
+                            }
 
                             if (centre.X < low.X - reach || centre.X > high.X + reach || centre.Y < low.Y - reach || centre.Y > high.Y + reach)
                                 continue;
@@ -547,6 +600,39 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         f.stageRipple.AddRing(centre, outer, thick * 0.5f, DanmakusuBalance.RIKAKO_WAVE_ALPHA * fading, grey);
                     }
                 }
+            }
+
+            /// <summary>When <paramref name="rock"/> first touches the screen (<paramref name="low"/>..<paramref name="high"/>), and where its middle is then; false if it never does, or is in it as it is born.</summary>
+            private static bool entersScreen(in Asteroid rock, Vector2 low, Vector2 high, out double comes, out Vector2 where)
+            {
+                comes = 0;
+                where = default;
+                float pad = rock.Size * 0.5f, inAt = float.NegativeInfinity, outAt = float.PositiveInfinity;
+
+                for (int axis = 0; axis < 2; axis++)
+                {
+                    float p = axis == 0 ? rock.From.X : rock.From.Y, w = axis == 0 ? rock.Velocity.X : rock.Velocity.Y;
+                    float a = (axis == 0 ? low.X : low.Y) - pad, b = (axis == 0 ? high.X : high.Y) + pad;
+
+                    if (MathF.Abs(w) < 1e-9f)
+                    {
+                        if (p < a || p > b)
+                            return false;
+
+                        continue;
+                    }
+
+                    float t1 = (a - p) / w, t2 = (b - p) / w;
+                    inAt = Math.Max(inAt, Math.Min(t1, t2));
+                    outAt = Math.Min(outAt, Math.Max(t1, t2));
+                }
+
+                if (outAt <= inAt || inAt < 0f)
+                    return false;
+
+                comes = rock.Born + inAt;
+                where = rock.At(comes);
+                return true;
             }
 
             /// <summary>The first asteroid that can be there at <paramref name="t"/> (born no longer ago than the longest any is there).</summary>
@@ -708,6 +794,26 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 float room = DanmakusuBalance.PLAYER_HITBOX_RADIUS;
                 float gap = f.circleRadius * DanmakusuBalance.RIKAKO_GRID_CIRCLES;
                 float gridReach = gridHalf(f) * DanmakusuBalance.BULLET_HITBOX_SCALE + room;
+
+                // (the asteroids hurt like a slider body, within most of their hit circle, while they are whole in her section: round 610, "Asteroids should hit like sliders")
+                if (now >= Period.Start && now < Period.End - beat * 0.5)
+                {
+                    for (int r = firstRock(now); r < rocks.Length && rocks[r].Born <= now; r++)
+                    {
+                        var rock = rocks[r];
+
+                        if (now >= rock.Gone || now < rock.OnFrom || now > rock.OnTo)
+                            continue;
+
+                        float reach = rock.Hit * DanmakusuBalance.RIKAKO_ROCK_HURT_SHARE + room;
+
+                        if (Vector2.DistanceSquared(rock.At(now), player) <= reach * reach)
+                        {
+                            RikakoHurtBy = $"asteroid {r}";
+                            return true;
+                        }
+                    }
+                }
 
                 foreach (var s in satellites)
                 {
