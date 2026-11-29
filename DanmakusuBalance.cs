@@ -5105,6 +5105,11 @@ namespace osu.Game.Rulesets.Danmakusu
         public const int KEINE_SPLIT = 5;
         public const float KEINE_SPLIT_FAN_DEGREES = 90f;
 
+        // (2026-11-29, "small marisa star covering recorded laserbeams start point": the star where a recorded place's beams start reaches so many times the beam's half width with its tips, and turns
+        // so many degrees a second, the way the boss's big star does)
+        public const float KEINE_STAR_SIZE = 4.5f;
+        public const float KEINE_STAR_SPIN = 40f;
+
         // Minoriko Aki (2026-11-28): every so many beats where every bullet on the screen is is recorded (so many at most), and so many beats later a maple leaf flies from there as fast as it did times this,
         // see-through for so many beats before; every so many beats of her attacks so many pairs of beams round her (the two of a pair so many degrees apart), see-through so long, solid so long
         public const double MINORIKO_RECORD_EVERY_BEATS = 16;

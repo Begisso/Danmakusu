@@ -22,6 +22,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // - a ring of KEINE_RING bullets KEINE_BIG times as big as a plain one, the first at the player; each splits where it gets to the edge of the screen into KEINE_SPLIT bullets KEINE_MIDDLE times as
         //   big, fanned out over KEINE_SPLIT_FAN_DEGREES round the way it would bounce, and each of those splits so again at the next edge into plain bullets, which fly on and out.
         // The rings are straight lines worked out as they are shot (the bosses' ops leave them alone), the player taken as the flash begins; a seek back shoots them again from where they were.
+        // Where a recorded place's beams start, a small star like the boss's big one (Marisa's) in her colours covers them, turning, KEINE_STAR_SIZE times a beam's half width with its tips; it is
+        // see-through with the beams, solid with them and gone with them, and does not hurt of its own (2026-11-29, "small marisa star covering recorded laserbeams start point").
         // ======================================================================================================================================================
 
         private sealed class HistoryAct : StageAct
@@ -306,9 +308,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         continue;
 
                     bool solid = t >= r.Fires;
-                    float alpha = solid
-                        ? 1f - smoothStep((t - (beamsOver(r) - beat * 0.25)) / (beat * 0.25))
-                        : DanmakusuBalance.BEAM_PREVIEW_ALPHA * smoothStep((t - warnAt(r)) / (beat * 0.25));
+                    float alpha = beamAlpha(r, t);
 
                     if (alpha < 0.01f)
                         continue;
@@ -358,10 +358,21 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         f.stageRipple.AddRing(v.Centre + way(v.Aim + i * MathF.Tau / DanmakusuBalance.KEINE_POINTS) * DanmakusuBalance.MAGIC_CIRCLE_RADIUS, size * 0.8f, line_, level, red);
                 }
 
+                // (on a place that shoots beams, a small star like the boss's big one - Marisa's - covers where they start, turning: see-through with them during the flash, solid with them, gone with them)
+                float starSize = 2f * half(f) * DanmakusuBalance.KEINE_STAR_SIZE / star_fraction;
+                float turn = (float)(-t / 1000.0 * DanmakusuBalance.KEINE_STAR_SPIN);
+
                 foreach (var r in records)
                 {
                     if (warnAt(r) > t)
                         break;
+
+                    if (r.Beams && r.Known && t < beamsOver(r))
+                    {
+                        float alpha = beamAlpha(r, t);
+                        f.stageFront.Add(StageTexture.BigStarGlow, r.Place, new Vector2(starSize), turn, alpha, star_glow, additive: true);
+                        f.stageFront.Add(StageTexture.BigStar, r.Place, new Vector2(starSize), turn, alpha, star_body);
+                    }
 
                     if (t >= r.Fires)
                         continue;
@@ -369,6 +380,15 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     f.stageRipple.AddRing(r.Place, size, line_, flash(t, warnAt(r), r.Fires), red);
                 }
             }
+
+            private const float star_fraction = 0.6f; // (the tips of StageTexture.BigStar reach so much of its half size)
+
+            private static readonly Color4 star_body = new Color4(0.58f, 0.66f, 1f, 1f), star_glow = new Color4(0.36f, 0.4f, 0.78f, 1f); // (her blue, lighter, against the white of the beams' cores; the glow her beams' blue)
+
+            /// <summary>How much of a recorded place's beams (and of its star) is there at <paramref name="t"/>: see-through during the flash, then solid, fading out at the end.</summary>
+            private float beamAlpha(Record r, double t) => t >= r.Fires
+                ? 1f - smoothStep((t - (beamsOver(r) - beat * 0.25)) / (beat * 0.25))
+                : DanmakusuBalance.BEAM_PREVIEW_ALPHA * smoothStep((t - warnAt(r)) / (beat * 0.25));
 
             /// <summary>How bright a red circle that flashes from <paramref name="from"/> to <paramref name="to"/> is at <paramref name="t"/>: it comes in quickly and flashes three times.</summary>
             private static float flash(double t, double from, double to)

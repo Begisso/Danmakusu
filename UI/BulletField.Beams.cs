@@ -538,6 +538,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// <summary>(the bench, "long": told of every piece of an act's or a tail's beam that crosses most of the screen - its ends and who drew it)</summary>
         public static Action<Vector2, Vector2, string>? PlainBeamProbe;
 
+        /// <summary>(the bench, DRAW_AT with DRAW_BEAMS=1: every beam an act or a tail draws - its points, half width, border colour and how much of it is there)</summary>
+        public static Action<List<Vector2>, float, Color4, float>? PlainBeamDrawProbe;
+
         /// <summary>(the bench, ACT_BEAMS=1: told who drew every beam an act or a tail draws)</summary>
         public static Action<string>? PlainBeamCounter;
 
@@ -554,6 +557,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             // (the bench's ACT_BEAMS=1: how many beams each act draws - 2026-11-25)
             PlainBeamCounter?.Invoke(new System.Diagnostics.StackFrame(1).GetMethod()?.DeclaringType?.Name ?? "?");
+
+            // (the bench's DRAW_AT with DRAW_BEAMS=1: the beams drawn with the pictures - 2026-11-29)
+            PlainBeamDrawProbe?.Invoke(points, halfWidth, border, fades != null && fades.Count > 0 ? fades[0] : 1f);
 
             // (the bench's "long" probe: a piece of a beam an act or a tail draws that crosses most of the screen, and who drew it)
             if (PlainBeamProbe != null)

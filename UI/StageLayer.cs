@@ -289,6 +289,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// <summary>A big five-pointed star in white (to be tinted): Sanae's, behind her attacks.</summary>
         BigStar,
 
+        /// <summary>The glow of <see cref="BigStar"/> on its own (white, to be tinted, drawn additive behind it): Keine's stars where her recorded beams start (2026-11-29).</summary>
+        BigStarGlow,
+
         /// <summary>The outline of a horse's head and neck in white (to be tinted), an eye left open in it: Saki's, behind her attacks.</summary>
         HorseHead,
 
@@ -605,6 +608,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     StageTexture.OrbGlow => bake(renderer, makeOrbGlow()),
                     StageTexture.Eye => bake(renderer, makeEye()),
                     StageTexture.BigStar => bake(renderer, SoftStar.CreateBig(256, 0.6f, Color4.White)), // (to be tinted: Sanae's star behind her attacks)
+                    StageTexture.BigStarGlow => bake(renderer, SoftStar.CreateGlow(256, 0.6f, Color4.White)),
                     StageTexture.HorseHead => bake(renderer, makeHorseHead()),
                     StageTexture.MaskNeutral => bake(renderer, makeMask(0)),
                     StageTexture.MaskOni => bake(renderer, makeMask(1)),
@@ -2824,12 +2828,17 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// <summary>(Tools/SectionCheck, DRAW_AT: sees every picture added to any layer - what, where, how big, turned how far; null when unused)</summary>
         public static Action<StageTexture, Vector2, Vector2, float>? AddProbe;
 
+        /// <summary>(Tools/SectionCheck, DRAW_AT: the colour, alpha and blending of the picture <see cref="AddProbe"/> was just told of)</summary>
+        public static Action<Color4, float, bool>? AddColourProbe;
+
         /// <summary>(Tools/SectionCheck, DRAW_AT) The picture of one of the textures drawn here (only those made here that a tool looks at), or null.</summary>
         public static Image<Rgba32>? PictureOf(StageTexture texture) => texture switch
         {
             StageTexture.CentipedePlate => makeCentipedePlate(false),
             StageTexture.CentipedeHead => makeCentipedePlate(true),
             StageTexture.CentipedeLeg => makeCentipedeLeg(),
+            StageTexture.BigStar => SoftStar.CreateBig(256, 0.6f, Color4.White),
+            StageTexture.BigStarGlow => SoftStar.CreateGlow(256, 0.6f, Color4.White),
             _ => null,
         };
 
@@ -2839,6 +2848,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 return;
 
             AddProbe?.Invoke(texture, position, size, degrees);
+            AddColourProbe?.Invoke(colour, alpha, additive);
 
             if (used >= pool.Length)
             {
