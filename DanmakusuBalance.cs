@@ -5158,7 +5158,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const double RIKA_WARN_MS = 2450;
         public const double RIKA_FIRE_EVERY_BEATS = 0.05; // (0.1 until the next round the same day, "Double the amount")
         public const float RIKA_SPREAD_DEGREES = 30f;
-        public const float RIKA_SPEED = 2.25f; // (her attacks' bullets: 1.5 until round 605, "Attack phase - minigun bullets 2x speed" - 3; round 606, "1.5x instead of 2x": 1.5 times the first)
+        public const float RIKA_SPEED = 1.5f; // (her attacks' bullets: 1.5 until round 605, "Attack phase - minigun bullets 2x speed" - 3; round 606, "1.5x instead of 2x": 2.25; the user set it back to 1.5 by hand the same day, round 608)
         public const float RIKA_PAUSE_SPEED = 0.75f; // (her pauses' streams: as fast as the attacks' until then, 1.5; "Pause phase - all bullets 0.5x speed")
         public const double RIKA_PAUSE_SLOWED = 0.5; // (in her pauses every ring's bullets go by a clock this many times as fast: BossEffects)
         public const int RIKA_BOUNCES = 3;
