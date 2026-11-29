@@ -2,6 +2,18 @@
 
 Repeatable procedures for working on Danmakusu. Paths are relative to this folder unless they start with a drive.
 
+## Never ignore or overlook a request
+
+The user's rule (2026-11-28): "you should never ever ignore or overlook my requests".
+
+1. **Write out every item first.** Before starting, write the user's message out as a list of items, one per thing asked, and save it with the round's request.txt. A message sent while you work adds items to the same list.
+2. **Settle each item before reporting.** Every item ends up either done, or answered in the report with why it was not done.
+3. **Check by looking.** Use the bench probes, a printed position or a picture of the result. Reading the code and believing it is not enough.
+4. **Never close a repeated request as already done.** When the user asks for something again, that alone means what was done did not reach them. Find out why before touching anything else.
+   - Momoyo's blocks: "build out of playfield edges" was asked three times. The grid had lain over the osu! playfield in the middle of the screen all along.
+   - Elis: "she shoots from the final position of the bat" was asked twice. She had stood at (0, 0) since she was made, because of an order-of-assignment bug.
+5. **Before the report, read the user's message again, item by item, against what was done.**
+
 ## Build and deploy
 
 1. `dotnet build`. The build closes osu! (asks first, kills it after 5 s) and copies the dll to `%APPDATA%\osu\rulesets` and to `bin\Release\net10.0`. The build output itself stays in `bin\Debug\net10.0`, which the tools reference.

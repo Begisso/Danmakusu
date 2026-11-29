@@ -20,6 +20,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // where bosses stand after her shots); the traces are a beat long (four).
         // ======================================================================================================================================================
 
+        /// <summary>(the bench, ELIS_STOP=1) Print where Elis's every flight ends.</summary>
+        public static bool StopProbe = Environment.GetEnvironmentVariable("ELIS_STOP") == "1";
+
         private sealed class BigBatAct : StageAct
         {
             private const double step_ms = DanmakusuBalance.HOMING_STEP_MS;
@@ -155,9 +158,14 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 if (!flight.Stopped && upTo >= flyEnd(k))
                 {
-                    // (she is herself again: what she took flies out the way from her to the player)
+                    // (she is herself again: what she took flies out the way from her to the player. Where the bat got to is taken before the flight is marked over - 2026-11-28, "SHE SHOOTS FROM FINAL
+                    // POSITION OF THE BAT": marked first, positionIn gave back the stop not yet set, (0, 0), and she stood and shot from the playfield's top left corner since 2026-11-27)
+                    Vector2 stop = positionIn(k, flight, flyEnd(k));
                     flight.Stopped = true;
-                    flight.Stop = positionIn(k, flight, flyEnd(k));
+                    flight.Stop = stop;
+
+                    if (StopProbe)
+                        Console.WriteLine($"    Elis stops at {flyEnd(k) / 1000:F2} s: ({stop.X:F0}, {stop.Y:F0}), last step ({flight.Trail[^1].X:F0}, {flight.Trail[^1].Y:F0})");
                     Vector2 way = f.characterPosition - flight.Stop;
                     flight.Way = way.LengthSquared > 1f ? Vector2.Normalize(way) : Vector2.UnitY;
                 }
@@ -231,15 +239,12 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     double span = beat * DanmakusuBalance.ELIS_SHOOT_BEATS;
                     int n = made.Taken.Count;
 
+                    // (all made as she stops, each coming out at its own time: so they are there to be foreseen - 2026-11-28: made one by one as their time came, they came out of her circle next to
+                    // the player, now that she shoots from where her flight ended, unseen until then)
                     while (made.Released < n)
                     {
                         int i = made.Released;
-                        double at = flyEnd(c) + span * (i + 0.5) / n;
-
-                        if (at > now)
-                            break;
-
-                        release(f, made, i, at);
+                        release(f, made, i, flyEnd(c) + span * (i + 0.5) / n);
                         made.Released++;
                     }
                 }
