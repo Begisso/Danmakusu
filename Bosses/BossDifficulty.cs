@@ -100,7 +100,7 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
             [BossMechanic.Scorch] = 3, // Yuki (4 until 2026-11-20: one beam, twice as wide, instead of five)
             [BossMechanic.Recall] = 4, // Yumeko
             [BossMechanic.Pagoda] = 3, // Shou (4 until her cross turned half as fast, 2026-11-13)
-            [BossMechanic.Constellation] = 4, // Eirin (3 until 2026-11-24: twice as many constellations, what one lets go standing again in the next)
+            [BossMechanic.Constellation] = 4, // Eirin (3 until 2026-11-24: twice as many constellations; since 2026-11-29 the bullets fly on and frozen copies stand, as hard: what stands is gone with the beams, but what flies never waits)
             [BossMechanic.Galaxy] = 5, // Megumu
             [BossMechanic.Icosahedron] = 5, // Nitori
             [BossMechanic.Snowflake] = 4, // Mai

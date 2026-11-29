@@ -17,6 +17,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // was fired in each beat after it - each time in the order the rings come in the map, so the same bullets always make the same constellations (a replay and a seek show the same).
         // What a constellation lets go may be in the next one (2026-11-24, "double the constellations amount"): it is let go as the next preview begins, so it flies four beats and stands four again; its
         // stop is put on its legs as the constellation is made.
+        // Since 2026-11-29 ("bullets themselves don't freeze and fly normally. They leave frozen constellations") no bullet stops: each flies on in its ring as it was, and a frozen copy of it is left where
+        // it was as the constellation is made, a little lighter, standing with the beams for EIRIN_HOLD_BEATS and fading out with them. (So nothing is let go to stand again: a bullet still flying can
+        // be in the next constellation too.)
         // ======================================================================================================================================================
 
         private sealed class ConstellationAct : StageAct
@@ -259,23 +262,21 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         if (!alive)
                             continue;
 
+                        // (the bullet itself flies on as it was - 2026-11-29, "bullets themselves don't freeze and fly normally. They leave frozen constellations": it was taken out of its ring and
+                        // stood for the hold, then flew on - and a frozen copy of it stands where it was, a little lighter, for as long as the constellation is there, then fades out)
                         Vector2 velocity = aliveBefore ? (at - before) / 10f : Vector2.Zero;
-                        emitter.AbsorbedMask |= bit;
-
                         var stored = f.makeStored(emitter, mark.Time);
                         var b = f.makeStageBullet(stored, emitter, star.Bullet, mark.Time, star.At, Vector2.Zero);
-                        b.Legs = new[] { new StageLeg { T = release, P = star.At, V = velocity } };
                         b.Face = velocity.LengthSquared > 1e-10f ? Vector2.Normalize(velocity) : Vector2.UnitY;
+                        b.KeepFace = true;
                         b.Tint2At = mark.Time;
                         b.Tint2 = BulletRenderer.TINT_WHITE;
                         b.Tint2Amount = DanmakusuBalance.EIRIN_STOPPED_LIGHTER;
                         b.Tint2Over = 150;
-                        b.Until = release + f.stageLife(velocity);
-                        int had = Bullets.Count;
+                        b.Until = release;
+                        b.AlphaFrom = release - 150;
+                        b.AlphaOver = 150;
                         AddBullet(b);
-
-                        if (Bullets.Count > had)
-                            ownOf.Add((star.Ring, star.Bullet));
                     }
                 }
             }

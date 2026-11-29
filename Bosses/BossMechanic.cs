@@ -432,8 +432,8 @@
         Pagoda,
 
         /// <summary>
-        /// Eirin Yagokoro: every eight beats the four nearest bullets of every group are joined into a constellation by a beam (see-through for four beats first), and the bullets of the constellations (only those)
-        /// stand still for four beats while the beams hurt; then the beams are gone and they fly on. Constellations do not overlap.
+        /// Eirin Yagokoro: every eight beats the four nearest bullets of every group are joined into a constellation by a beam (see-through for four beats first); the bullets fly on as they were, each leaving a
+        /// frozen copy of itself that stands with the beams for four beats while they hurt (since 2026-11-29; the bullets themselves stood before). Constellations do not overlap.
         /// </summary>
         Constellation,
 
