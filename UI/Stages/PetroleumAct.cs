@@ -22,6 +22,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // kicked down and YUUMA_GEYSER ellipses half a plain bullet's size spout up out of it. Every YUUMA_RESET_BEATS of her section the liquid drains with the sound of Yuyuko's petals: the ellipses of
         // its surface fly up as they point, and everything in it gets its whole speed back.
         // The liquid is worked out frame by frame (steps of 8 ms); a seek back empties it.
+        // Round 607 ("Yuuma toutetsu - surface ellipses removed. Water splash height quadrupled. Waving amplitude doubled"): no row of ellipses on its surface any more (nor flying up as it drains); the
+        // splashes spout twice as fast (YUUMA_GEYSER_SPEED 2.4: four times as high under the same fall), and every kick of the surface is twice as strong (YUUMA_WAVE_KICK 0.24: the waves twice as high).
         // ======================================================================================================================================================
 
         private sealed class PetroleumAct : StageAct
@@ -36,7 +38,6 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             private readonly float[] wave = new float[columns], waveSpeed = new float[columns];
             private readonly List<int> inside = new List<int>(); // (her bullets in the liquid)
             private readonly List<int> falling = new List<int>(); // (her fans' bullets, until they are in it)
-            private readonly List<int> surface = new List<int>(); // (the ellipses of the surface of this fill)
             private float level, drainFrom;
             private double simTime = double.NaN, drainAt = double.NaN;
 
@@ -68,6 +69,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 End = period.End + 20000;
                 AbsorbFrom = period.ShootStart;
                 AbsorbTo = period.End;
+                Array.Fill(aheadAt, double.NaN);
             }
 
             private float plainSpeed => stageBulletSpeed(Period);
@@ -77,7 +79,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             private static float most(BulletField f) => (f.stageMax.Y - f.stageMin.Y) * 0.5f;
 
             /// <summary>How high the surface's wave is over <paramref name="x"/> (up is plus).</summary>
-            private float waveAt(BulletField f, float x)
+            private float waveAt(BulletField f, float x) => waveAt(f, x, wave);
+
+            private static float waveAt(BulletField f, float x, float[] wave)
             {
                 float u = (x - f.stageMin.X) / Math.Max(f.stageMax.X - f.stageMin.X, 1f) * (columns - 1);
                 int i = Math.Clamp((int)MathF.Floor(u), 0, columns - 2);
@@ -106,11 +110,11 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 ClearBullets();
                 inside.Clear();
                 falling.Clear();
-                surface.Clear();
                 level = 0f;
                 Array.Clear(wave);
                 Array.Clear(waveSpeed);
                 simTime = drainAt = double.NaN;
+                Array.Fill(aheadAt, double.NaN);
 
                 for (int k = 0; k < fans.Length; k++)
                 {
@@ -167,7 +171,28 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 {
                     float angle = -MathF.PI / 2f + fan * (k / (float)Math.Max(DanmakusuBalance.YUUMA_GEYSER - 1, 1) - 0.5f);
                     Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * plainSpeed * DanmakusuBalance.YUUMA_GEYSER_SPEED;
-                    AddBullet(dark(f, t, top, velocity, radius, true));
+                    var spout = dark(f, t, top, velocity, radius, true);
+                    AddBullet(spout);
+
+                    // (the bench: how high the straight-up one rises - its highest point on its own flight, followed every 4 ms)
+                    if (YuumaProbing && k == DanmakusuBalance.YUUMA_GEYSER / 2)
+                    {
+                        float highest = 0f;
+
+                        for (double age = 0; age < 20000; age += 4)
+                        {
+                            float rose = top.Y - stageBulletPosition(spout, t + age).Y;
+
+                            if (rose < highest - 1f)
+                                break;
+
+                            highest = Math.Max(highest, rose);
+                        }
+
+                        YuumaSplashMost = Math.Max(YuumaSplashMost, highest);
+                        YuumaSplashSum += highest;
+                        YuumaSplashes++;
+                    }
                 }
             }
 
@@ -309,10 +334,38 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     release(f, resets[k], now);
                 }
 
-                placeSurface(f, now);
+                // (the bench: how far the surface's waves go, and how many ellipses lie on it - none since round 607)
+                if (YuumaProbing && level >= 0.5f)
+                {
+                    float most = 0f;
+
+                    foreach (float w in wave)
+                        most = Math.Max(most, Math.Abs(w));
+
+                    YuumaWaveMost = Math.Max(YuumaWaveMost, most);
+                    YuumaWaveSum += most;
+                    YuumaWaveFrames++;
+                    YuumaSurfaceMost = Math.Max(YuumaSurfaceMost, countStill());
+                }
             }
 
-            private void stepWave()
+            /// <summary>(the bench) How many of her bullets lie still (what the surface's ellipses were: none should be).</summary>
+            private int countStill()
+            {
+                int still = 0;
+
+                foreach (var b in Bullets)
+                {
+                    if (b.Still)
+                        still++;
+                }
+
+                return still;
+            }
+
+            private void stepWave() => stepWave(wave, waveSpeed);
+
+            private static void stepWave(float[] wave, float[] waveSpeed)
             {
                 float stiff = DanmakusuBalance.YUUMA_WAVE_STIFF, back = DanmakusuBalance.YUUMA_WAVE_BACK, damp = DanmakusuBalance.YUUMA_WAVE_DAMP;
 
@@ -326,22 +379,53 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     wave[i] += waveSpeed[i] * (float)step_ms;
             }
 
-            /// <summary>The ellipses of the surface flow up as they point and everything in it gets its whole speed back; the liquid drains over a beat; Yuyuko's petals sound.</summary>
-            private void release(BulletField f, double t, double now)
+            // (the waves at moments to come, for the autoplay's questions: worked on from the frame's on copies, a few moments kept until the waves step on - round 607, when twice as high waves rose on
+            // the autoplay that was asking about the surface as it was: 4 hits in 60 s)
+            private const int ahead_slots = 8;
+            private readonly float[][] aheadWave = makeSlots(), aheadSpeed = makeSlots();
+            private readonly double[] aheadAt = new double[ahead_slots], aheadFrom = new double[ahead_slots];
+            private int aheadNext;
+
+            private static float[][] makeSlots()
             {
-                foreach (int i in surface)
+                var slots = new float[ahead_slots][];
+
+                for (int k = 0; k < ahead_slots; k++)
+                    slots[k] = new float[columns];
+
+                return slots;
+            }
+
+            /// <summary>The surface's waves at <paramref name="t"/>: as they are, or for a moment to come (at most a second on) worked on from them.</summary>
+            private float[] wavesAt(double t)
+            {
+                if (double.IsNaN(simTime) || t < simTime + step_ms)
+                    return wave;
+
+                t = Math.Min(t, simTime + 1000);
+
+                for (int k = 0; k < ahead_slots; k++)
                 {
-                    var b = Bullets[i];
-                    Vector2 velocity = b.Face * plainSpeed;
-                    b.Still = false;
-                    b.T0 = t;
-                    b.V = velocity;
-                    b.Until = t + f.stageLife(velocity);
-                    Bullets[i] = b;
+                    if (aheadAt[k] == t && aheadFrom[k] == simTime)
+                        return aheadWave[k];
                 }
 
-                surface.Clear();
+                int slot = aheadNext;
+                aheadNext = (aheadNext + 1) % ahead_slots;
+                Array.Copy(wave, aheadWave[slot], columns);
+                Array.Copy(waveSpeed, aheadSpeed[slot], columns);
 
+                for (double s = simTime; s + step_ms <= t; s += step_ms)
+                    stepWave(aheadWave[slot], aheadSpeed[slot]);
+
+                aheadAt[slot] = t;
+                aheadFrom[slot] = simTime;
+                return aheadWave[slot];
+            }
+
+            /// <summary>Everything in it gets its whole speed back; the liquid drains over a beat; Yuyuko's petals sound.</summary>
+            private void release(BulletField f, double t, double now)
+            {
                 foreach (int i in inside)
                 {
                     var b = Bullets[i];
@@ -364,46 +448,6 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 if (now - t < 250)
                     f.playStageSound("yuyuko_petals");
-            }
-
-            /// <summary>The row of ellipses on the surface, side by side, each pointing up through it (made when the liquid first rises, placed on it every frame).</summary>
-            private void placeSurface(BulletField f, double now)
-            {
-                if (level < 0.5f || !double.IsNaN(drainAt))
-                    return;
-
-                float radius = f.stageBaseRadius(Period);
-                float gap = radius * 1.3f; // (an ellipse is narrower across than along: side by side with no gap)
-
-                if (surface.Count == 0)
-                {
-                    int count = (int)MathF.Ceiling((f.stageMax.X - f.stageMin.X) / gap) + 1;
-
-                    for (int k = 0; k < count; k++)
-                    {
-                        var b = dark(f, now, new Vector2(f.stageMin.X + k * gap, bottom(f) + 40f), Vector2.Zero, radius, false);
-                        b.Still = true;
-                        b.Face = -Vector2.UnitY;
-                        b.KeepFace = true;
-                        b.Until = double.MaxValue;
-                        int index = Bullets.Count;
-                        AddBullet(b);
-
-                        if (Bullets.Count > index)
-                            surface.Add(index);
-                    }
-                }
-
-                for (int k = 0; k < surface.Count; k++)
-                {
-                    var b = Bullets[surface[k]];
-                    float x = f.stageMin.X + k * gap;
-                    float y = surfaceAt(f, x);
-                    float slope = (surfaceAt(f, x + 2f) - surfaceAt(f, x - 2f)) / 4f;
-                    b.P0 = new Vector2(x, y);
-                    b.Face = Vector2.Normalize(new Vector2(slope, -1f)); // (pointing up through it, square to the surface)
-                    Bullets[surface[k]] = b;
-                }
             }
 
             /// <summary>
@@ -431,7 +475,19 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 return best;
             }
 
-            public override bool Hurts(BulletField f, double now) => !f.failed && level >= 2f && double.IsNaN(drainAt) && wet(f, f.characterPosition + new Vector2(0f, DanmakusuBalance.PLAYER_HITBOX_RADIUS));
+            /// <summary>Being in it hurts like a slider body; asked about a moment to come (the autoplay), its waves as they will be then.</summary>
+            public override bool Hurts(BulletField f, double now)
+            {
+                if (f.failed || level < 2f || !double.IsNaN(drainAt))
+                    return false;
+
+                Vector2 p = f.characterPosition + new Vector2(0f, DanmakusuBalance.PLAYER_HITBOX_RADIUS);
+
+                if (p.X < f.stageMin.X - 20f || p.X > f.stageMax.X + 20f)
+                    return false;
+
+                return p.Y >= bottom(f) - level - waveAt(f, p.X, wavesAt(now));
+            }
 
             /// <summary>The liquid, over the bullets: a see-through dark purple column for every step of its surface.</summary>
             public override void Draw(BulletField f, double t)

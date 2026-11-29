@@ -38,6 +38,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// <summary>(the bench, YUUMA_PROBE=1) How many bullets went out of the bottom in Yuuma's section, how many fell into her liquid, how many times it drained.</summary>
         public static int YuumaOut, YuumaIn, YuumaDrains;
 
+        /// <summary>
+        /// (the bench, YUUMA_PROBE=1, round 607) How high her splashes spout (px over the surface, the straight-up one of each: the highest and the sum, for the average), how far her surface's waves went
+        /// (the most, and the sum of every frame's most, for the average), and how many ellipses lay on the surface at the most.
+        /// </summary>
+        public static float YuumaSplashMost, YuumaSplashSum, YuumaWaveMost, YuumaWaveSum;
+
+        public static int YuumaSplashes, YuumaWaveFrames, YuumaSurfaceMost;
+
+        public static bool YuumaProbing;
+
         /// <summary>Rika's bullets bounce once the frame's beams are drawn, so that they know where the beams are now (they go through them, 2026-11-29).</summary>
         private void bounceRikaBullets(double now)
         {
@@ -49,6 +59,18 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 if (act is MinigunAct minigun)
                     minigun.AfterBeams(this, now);
             }
+        }
+
+        /// <summary>(the bench, RIKA_SPIN=1) Her attack's barrels at <paramref name="t"/>: how fast they turn, whether they fire, when it warns and begins, its first shot.</summary>
+        public (double Speed, bool Fires, double Warn, double Start, double FirstShot)? RikaSpinProbe(double t)
+        {
+            foreach (var act in stageActs)
+            {
+                if (act is MinigunAct minigun && minigun.SpinProbe(t) is { } seen)
+                    return seen;
+            }
+
+            return null;
         }
 
         /// <summary>Is Rika on the map (her pictures are loaded only then)?</summary>

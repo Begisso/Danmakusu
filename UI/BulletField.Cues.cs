@@ -345,7 +345,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 }
             }
 
-            // Rika: her miniguns spin up at the start of every attack (2026-11-29, "Minigun preparation sfx 0:19 is warning sound": the user's chain gun recording from 0:19.3)
+            // Rika: her miniguns spin up before every attack (2026-11-29, "Minigun preparation sfx 0:19 is warning sound": the user's chain gun recording from 0:19.3), the sound ending as it begins and
+            // they fire (round 607, "Align attack phase minigun shooting with attack start": it began with the attack before, and they fired at its end)
             foreach (var period in bosses)
             {
                 if (period.Boss?.Mechanic != BossMechanic.Miniguns)
@@ -354,7 +355,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 foreach (var (start, end) in BossOps.Attacks(period))
                 {
                     if (end > start)
-                        list.Add(new Cue { Time = start, Name = "rika_spinup" });
+                        list.Add(new Cue { Time = start, Name = "rika_spinup", EndAligned = true });
                 }
             }
 

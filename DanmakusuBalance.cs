@@ -5158,7 +5158,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const double RIKA_WARN_MS = 2450;
         public const double RIKA_FIRE_EVERY_BEATS = 0.05; // (0.1 until the next round the same day, "Double the amount")
         public const float RIKA_SPREAD_DEGREES = 30f;
-        public const float RIKA_SPEED = 3f; // (her attacks' bullets: 1.5 until round 605, "Attack phase - minigun bullets 2x speed")
+        public const float RIKA_SPEED = 2.25f; // (her attacks' bullets: 1.5 until round 605, "Attack phase - minigun bullets 2x speed" - 3; round 606, "1.5x instead of 2x": 1.5 times the first)
         public const float RIKA_PAUSE_SPEED = 0.75f; // (her pauses' streams: as fast as the attacks' until then, 1.5; "Pause phase - all bullets 0.5x speed")
         public const double RIKA_PAUSE_SLOWED = 0.5; // (in her pauses every ring's bullets go by a clock this many times as fast: BossEffects)
         public const int RIKA_BOUNCES = 3;
@@ -5214,11 +5214,11 @@ namespace osu.Game.Rulesets.Danmakusu
         public const float YUUMA_SLOW = 0.5f;
         public const int YUUMA_GEYSER = 3;
         public const float YUUMA_GEYSER_SIZE = 0.5f;
-        public const float YUUMA_GEYSER_SPEED = 1.2f;
+        public const float YUUMA_GEYSER_SPEED = 2.4f; // (1.2 until round 607, "Water splash height quadrupled": twice as fast up, four times as high)
         public const float YUUMA_GEYSER_FAN_DEGREES = 30f;
         public const double YUUMA_RESET_BEATS = 32;
         public const float YUUMA_ALPHA = 0.45f;
-        public const float YUUMA_WAVE_KICK = 0.12f;
+        public const float YUUMA_WAVE_KICK = 0.24f; // (0.12 until round 607, "Waving amplitude doubled": the waves go as far as they are kicked)
         public const float YUUMA_WAVE_STIFF = 0.004f;
         public const float YUUMA_WAVE_BACK = 0.00005f;
         public const float YUUMA_WAVE_DAMP = 0.003f;

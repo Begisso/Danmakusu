@@ -15,6 +15,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // on the corners pointing at player. ... Miniguns shoot with one stream of ellipse each at player, with 0:01 shooting sounds instead, twice less frequently. Interface shows up blinking, middle area
         // is transparent, edges are out of playfield slightly. Tech circle during pause also under player, its parts spinning in opposite directions to each other, also four blue triangle arrows around
         // that tech circle pointing at player too"; the same day: "shake happens during shots", "minigun bullets ricochet from bosses special objects too (like moons, boats, anchors, and others)").
+        // (The first rounds' timing below - sliding out as the attack begins, firing after the spin-up - is as it was until round 607: see the end.)
         // In every attack RIKA_GUNS miniguns (the user's M134, its six barrels drawn turning: StageTexture.RikaGun0..5 shown one after the other every 16 ms while they turn at full speed) slide out of the
         // wall behind her - the one the line from the player through her meets beyond her, as the attack begins - evenly along it, pointing straight across. They spin up for RIKA_WARN_MS (the spin-up of
         // the user's chain gun recording, rika_spinup, is the warning) and fire to the end of the attack: each a glowing orange ellipse every RIKA_FIRE_EVERY_BEATS, RIKA_SPEED times a plain bullet's
@@ -44,13 +45,18 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // edges and those already out; the beams keep their speed. The tech circle's rings are RIKA_TECH_ALPHA 0.5 see-through (the arrows round it as they were). The circles and sliders that can be
         // bounced off are gathered once a frame (gatherObjects): every bullet looked through every circle of the map before, 11 µs a bullet by 1:30 of the boss rush; in a pause with no other boss's things
         // on there is nothing to bounce off and the bullets are not looked at.
+        // Round 606 ("1.5x instead of 2x"): RIKA_SPEED 2.25, 1.5 times the first. Round 607 ("Align attack phase minigun shooting with attack start. Barrel accelerates during warning till original
+        // speed"): the miniguns fire from the attack's first moment (Fire = Start). Everything that came before firing comes before the attack: the arrows from RIKA_ARROW_BEATS before Warn, the
+        // guns sliding out at Warn (RIKA_WARN_MS before the attack, or as the last attack's guns have slid away), the barrels turning faster and faster from standing still to full speed as it begins
+        // (spinOf), and the spin-up sound ending then (an end-aligned cue). The first attack's warning comes before her section does (the act starts then, and her place is fixed as the wall is
+        // chosen). In the pause before an attack its guns come out while the corners' still fire; the two kinds turn and glow each their own way.
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
         {
             private sealed class Attack
             {
-                public double Start, Fire, End;
+                public double Warn, Start, Fire, End; // (Warn: they come out and spin up from then; Fire = Start since round 607)
                 public int Wall = -1;
                 public int Made;
             }
@@ -79,11 +85,18 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 beat = Math.Max(period.BeatLength, 1);
 
                 var list = new List<Attack>();
+                double previousEnd = double.NegativeInfinity;
 
                 foreach (var (start, end) in BossOps.Attacks(period))
                 {
-                    if (end > start)
-                        list.Add(new Attack { Start = start, End = end, Fire = start + Math.Min(DanmakusuBalance.RIKA_WARN_MS, (end - start) * 0.5) });
+                    if (end <= start)
+                        continue;
+
+                    // (they come out and spin up before the attack and fire from its first moment: round 607, "Align attack phase minigun shooting with attack start" - after the last attack's have
+                    // slid away, if it was not long ago)
+                    double warn = Math.Min(start, Math.Max(start - DanmakusuBalance.RIKA_WARN_MS, previousEnd + slide_ms * 2));
+                    list.Add(new Attack { Warn = warn, Start = start, End = end, Fire = start });
+                    previousEnd = end;
                 }
 
                 attacks = list.ToArray();
@@ -100,7 +113,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 }
 
                 pauses = gaps.ToArray();
-                Start = period.Start;
+                // (the first attack's arrows and spin-up come before her section does)
+                Start = Math.Min(period.Start, attacks.Length > 0 ? attacks[0].Warn - warnOf - 50 : period.Start);
                 End = Math.Max(period.End, pauses.Length > 0 ? pauses[^1].End : period.End) + 12000;
             }
 
@@ -142,7 +156,14 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             /// </summary>
             private int nearestWall(BulletField f)
             {
-                Vector2 boss = spawnKnown ? spawn : f.bossPositionOf(Period);
+                // (where she comes in is fixed here when the first attack's arrows come before her section: she comes in there too)
+                if (!spawnKnown)
+                {
+                    spawnKnown = true;
+                    spawn = f.bossPositionOf(Period);
+                }
+
+                Vector2 boss = spawn;
                 float left = boss.X - f.stageMin.X, right = f.stageMax.X - boss.X, top = boss.Y - f.stageMin.Y;
 
                 if (top <= left && top <= right)
@@ -157,12 +178,12 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 middle = default;
                 way = default;
 
-                if (a.Wall < 0 || t < a.Start || t > a.End + slide_ms)
+                if (a.Wall < 0 || t < a.Warn || t > a.End + slide_ms)
                     return false;
 
                 float length = gunLength(f);
                 way = inward(a.Wall);
-                float shown = smoothStep((t - a.Start) / slide_ms) * (1f - smoothStep((t - a.End) / slide_ms));
+                float shown = smoothStep((t - a.Warn) / slide_ms) * (1f - smoothStep((t - a.End) / slide_ms));
                 Vector2 seat = onWall(f, a.Wall, (gun + 0.5f) / DanmakusuBalance.RIKA_GUNS);
                 float reach = reachOf(f);
                 middle = seat + way * (reach - length * 0.5f - (reach + 0.05f * length) * (1f - shown)); // (its muzzle RIKA_GUN_REACH in from the wall; it slides in and out along its way)
@@ -194,7 +215,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             {
                 foreach (var a in attacks)
                 {
-                    if (t >= a.Start && t <= a.End + slide_ms)
+                    if (t >= a.Warn && t <= a.End + slide_ms)
                         return a;
                 }
 
@@ -238,7 +259,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             /// </summary>
             public override bool Hurts(BulletField f, double now)
             {
-                if (f.failed || now < Period.Start)
+                if (f.failed || now < Start)
                     return false;
 
                 Vector2 player = f.characterPosition;
@@ -311,7 +332,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 checkedTo = double.NaN;
                 firstLive = 0;
 
-                if (time < Period.Start)
+                if (time < Start)
                     spawnKnown = false;
 
                 double longest = Vector2.Distance(f.stageMin, f.stageMax) * 1.3f / Math.Max(speed, 1e-4f) + 2000;
@@ -319,7 +340,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 foreach (var a in attacks)
                 {
-                    if (a.Start > time)
+                    if (a.Warn - warnOf > time)
                         a.Wall = -1;
 
                     a.Made = (int)Math.Max(0, Math.Floor((time - longest - a.Fire) / every)); // (what may still be flying is made again)
@@ -360,16 +381,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             public override void Update(BulletField f, double now)
             {
-                if (f.failed || now < Period.Start)
+                if (f.failed || now < Start)
                     return;
 
                 double every = beat * DanmakusuBalance.RIKA_FIRE_EVERY_BEATS;
                 float spread = DanmakusuBalance.RIKA_SPREAD_DEGREES * MathF.PI / 180f;
 
-                // the attacks: the wall is taken as each begins; the bullets are made a little ahead, so that they are there to be foreseen
+                // the attacks: the wall is taken as the arrows warn of it; the bullets are made a little ahead, so that they are there to be foreseen
                 foreach (var a in attacks)
                 {
-                    if (a.Start - warnOf > now)
+                    if (a.Warn - warnOf > now)
                         break;
 
                     // (the top wall or a side wall, whichever is nearest to her: known as the arrows begin to warn of it)
@@ -426,7 +447,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             /// </summary>
             public void AfterBeams(BulletField f, double now)
             {
-                if (f.failed || now < Period.Start)
+                if (f.failed || now < Start)
                     return;
 
                 bounce(f, now);
@@ -444,32 +465,22 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 return middle + way * length * 0.5f + across * height * (-0.011f + 0.25f * place); // (the cut picture: the bundle's axis 49 % down, its barrels 25 % of the height either side)
             }
 
-            /// <summary>0..1: how hot the barrels' tips are at <paramref name="t"/>: they heat up while they fire, and cool down after.</summary>
-            private double heatOf(double t)
+            /// <summary>
+            /// 0..1: how hot the barrels' tips are at <paramref name="t"/>: they heat up while they fire, and cool down after. An attack's and a pause's miniguns each their own (round 607: the attack's
+            /// come out while the pause's still fire).
+            /// </summary>
+            private static double heated(double from, double to, double t)
             {
-                static double heated(double from, double to, double t)
-                {
-                    if (t < from)
-                        return 0;
+                if (t < from)
+                    return 0;
 
-                    double hot = 1 - Math.Exp(-(Math.Min(t, to) - from) / DanmakusuBalance.RIKA_HEAT_MS);
-                    return t <= to ? hot : hot * Math.Exp(-(t - to) / DanmakusuBalance.RIKA_COOL_MS);
-                }
-
-                foreach (var a in attacks)
-                {
-                    if (t >= a.Start && t <= a.End + slide_ms)
-                        return heated(a.Fire, a.End, t);
-                }
-
-                foreach (var p in pauses)
-                {
-                    if (t >= p.Start && t < p.End)
-                        return heated(p.Fire, p.Stop, t);
-                }
-
-                return 0;
+                double hot = 1 - Math.Exp(-(Math.Min(t, to) - from) / DanmakusuBalance.RIKA_HEAT_MS);
+                return t <= to ? hot : hot * Math.Exp(-(t - to) / DanmakusuBalance.RIKA_COOL_MS);
             }
+
+            private static double heatOf(Attack a, double t) => heated(a.Fire, a.End, t);
+
+            private static double heatOf(Pause p, double t) => heated(p.Fire, p.Stop, t);
 
             // ---- the bounces ----
 
@@ -918,39 +929,47 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             // ---- drawing ----
 
-            /// <summary>How far round the barrels have turned by <paramref name="t"/>, in pictures (six to a barrel's step): up to full speed over the spin-up, and down again after.</summary>
-            private double spinOf(double t)
+            private const double full_spin = 1 / 16.0; // (a picture every 16 ms at full speed)
+
+            /// <summary>
+            /// How far round an attack's barrels have turned by <paramref name="t"/>, in pictures (six to a barrel's step): evenly faster from standing still as they come out to full speed as the attack
+            /// begins (the spin-up before it: round 607, "Barrel accelerates during warning till original speed"), then at full speed to its end.
+            /// </summary>
+            private static double spinOf(Attack a, double t)
             {
-                const double full = 1 / 16.0; // (a picture every 16 ms at full speed)
+                double up = a.Fire - a.Warn;
+                double u = Math.Clamp(t - a.Warn, 0, up);
+                double turned = full_spin * u * u / (2 * Math.Max(up, 1));
+                return turned + full_spin * Math.Max(0, Math.Min(t, a.End) - a.Fire);
+            }
 
-                foreach (var a in attacks)
+            /// <summary>A pause's barrels: at full speed while they fire.</summary>
+            private static double spinOf(Pause p, double t) => full_spin * Math.Max(0, Math.Min(t, p.Stop) - p.Fire);
+
+            /// <summary>(the bench, RIKA_SPIN=1: an attack's barrels' speed at <paramref name="t"/>, pictures a ms, whether they fire, and when the first of its bullets was fired)</summary>
+            public (double Speed, bool Fires, double Warn, double Start, double FirstShot)? SpinProbe(double t)
+            {
+                if (attackAt(t) is not Attack a)
+                    return null;
+
+                double first = double.NaN;
+
+                foreach (var b in Bullets)
                 {
-                    if (t < a.Start || t > a.End + slide_ms)
-                        continue;
-
-                    double up = a.Fire - a.Start;
-                    double u = Math.Min(t - a.Start, up);
-                    double turned = full * u * u / (2 * Math.Max(up, 1));
-                    return turned + full * Math.Max(0, Math.Min(t, a.End) - a.Fire);
+                    if (b.T0 >= a.Warn && b.T0 < a.End && MathF.Abs(b.V.Length - speed) < 1e-3f && (double.IsNaN(first) || b.T0 < first))
+                        first = b.T0;
                 }
 
-                foreach (var p in pauses)
-                {
-                    if (t >= p.Start && t < p.End)
-                        return full * Math.Max(0, Math.Min(t, p.Stop) - p.Fire);
-                }
-
-                return 0;
+                return (spinOf(a, t + 0.5) - spinOf(a, t - 0.5), t >= a.Fire && t < a.End, a.Warn, a.Start, first);
             }
 
             public override void Draw(BulletField f, double t)
             {
-                if (f.failed || t < Period.Start)
+                if (f.failed || t < Start)
                     return;
 
                 float length = gunLength(f);
                 Vector2 size = new Vector2(length, length * gun_aspect);
-                var frame = StageTexture.RikaGun0 + (int)(spinOf(t) % 6);
                 int firing = FiringAt(t);
 
                 // (the dark places under her bullets: under the bullets themselves)
@@ -978,21 +997,26 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 drawWarnings(f, t, size);
 
                 // the miniguns, and the fire at their muzzles while they shoot
+                // (an attack's and a pause's each turning and hot their own way: the attack's come out and spin up while the pause's still fire, round 607)
                 if (attackAt(t) is Attack a)
                 {
+                    var frame = StageTexture.RikaGun0 + (int)(spinOf(a, t) % 6);
+
                     for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
                     {
                         if (attackGun(f, a, gun, t, out Vector2 middle, out Vector2 way))
-                            drawGun(f, frame, middle, way, size, firing == 1, t, gun, (float)heatOf(t));
+                            drawGun(f, frame, middle, way, size, firing == 1, t, gun, (float)heatOf(a, t));
                     }
                 }
 
                 if (p != null)
                 {
+                    var frame = StageTexture.RikaGun0 + (int)(spinOf(p, t) % 6);
+
                     for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
                     {
                         if (pauseGun(f, p, gun, t, f.characterPosition, out Vector2 middle, out Vector2 way))
-                            drawGun(f, frame, middle, way, size, firing == 2, t, gun, (float)heatOf(t));
+                            drawGun(f, frame, middle, way, size, firing == 2, t, gun, (float)heatOf(p, t));
                     }
                 }
             }
@@ -1008,13 +1032,13 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 foreach (var a in attacks)
                 {
-                    if (a.Start - warnOf > t)
+                    if (a.Warn - warnOf > t)
                         break;
 
-                    if (a.Wall < 0 || t > a.Start + slide_ms)
+                    if (a.Wall < 0 || t > a.Warn + slide_ms)
                         continue;
 
-                    double u = (t - (a.Start - warnOf)) / (warnOf + slide_ms);
+                    double u = (t - (a.Warn - warnOf)) / (warnOf + slide_ms);
                     float blink = (0.55f + 0.45f * MathF.Cos((float)(u * Math.PI * 2 * 4))) * smoothStep(u / 0.1);
                     Vector2 way = inward(a.Wall);
                     float degrees = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI;
