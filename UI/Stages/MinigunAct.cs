@@ -35,6 +35,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // RIKA_FRAME_OUT_X / _Y times the screen; the pauses' bullets are made 120 ms before they are fired, aimed at the player then (foreseen). The muzzle flashes are the user's nine gun shots
         // (StageTexture.RikaFlash0..8), another every 30 ms, their hot core on the muzzle, RIKA_FLASH_SIZE times the picture's height high, added.
         // Their bodies hurt like a slider body (Hurts: a box along each, 72 % of the picture's height wide; 2026-11-29, "minigun bodies hit like sliders").
+        // Then ("Rika - minigun bullets - exclude ricocheting from laserbeams. Applies for both phases") the ellipses fly through every beam, in the attacks and in the pauses: the map's, the bosses'
+        // and the acts'. A boss's act that says it hurts where one of its beams is drawn is a beam there too (thingAt), so the things still bounce them but the beams do not. The bounces are worked out
+        // once the field has drawn the frame's beams (AfterBeams). A bullet bounces only when it goes from nothing solid into a thing. One that came through a beam lying over a thing is in it already: it
+        // bounced off the beam's edge as it came out of the beam.
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
@@ -57,7 +61,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             private readonly Pause[] pauses;
             private readonly List<byte> bounces = new List<byte>();
             private readonly List<double> objectsChecked = new List<double>();
-            private readonly List<(Vector2 A, Vector2 B, float Half)> solidBeams = new List<(Vector2, Vector2, float)>();
+            private readonly List<(Vector2 A, Vector2 B, float Half)> drawnBeams = new List<(Vector2, Vector2, float)>();
+            private bool beamsGathered;
             private Vector2 spawn;
             private bool spawnKnown;
             private double checkedTo = double.NaN;
@@ -406,6 +411,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         }
                     }
                 }
+            }
+
+            /// <summary>
+            /// The bounces, once the field has drawn this frame's beams (BulletField.bounceRikaBullets): the bullets go through every beam, and through what a boss's act says is solid only where one
+            /// of its beams is - as it is now: with last frame's beams a beam that had just grown on or turned solid was taken for a thing, and bounced off at its tip and edges (Matenshi's, 2026-11-29).
+            /// </summary>
+            public void AfterBeams(BulletField f, double now)
+            {
+                if (f.failed || now < Period.Start)
+                    return;
 
                 bounce(f, now);
             }
@@ -460,7 +475,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 if (now <= from || Bullets.Count == 0)
                     return;
 
-                gatherBeams(f);
+                beamsGathered = false;
                 bool others = f.othersOn(now, this);
 
                 while (firstLive < Bullets.Count && Bullets[firstLive].Until < from && bounces[firstLive] == 0)
@@ -481,7 +496,11 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         continue;
 
                     Vector2 at = default, normal = default;
-                    bool hit = hitsBeam(a, c, r, ref at, ref normal) || hitsCircle(f, a, c, r, now, ref at, ref normal) || hitsSlider(f, a, c, r, now, ref at, ref normal);
+                    bool hit = hitsCircle(f, a, c, r, now, ref at, ref normal) || hitsSlider(f, a, c, r, now, ref at, ref normal);
+
+                    // (no beam is bounced off - the map's, the bosses', the acts': "exclude ricocheting from laserbeams", 2026-11-29; the bench counts the bullets that fly into one)
+                    if (!hit && RikaCountBeamPasses)
+                        countBeamPass(f, a, c, r, now);
 
                     // (the bosses' things: asked every second frame for each bullet, from where it was when it was last asked)
                     if (!hit && others && ((i + (int)(now / 16)) & 1) == 0)
@@ -518,10 +537,14 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 }
             }
 
-            /// <summary>The solid beams the field drew last frame, as segments (the wood of the trees, see-through previews and fading ends left out).</summary>
+            /// <summary>Every beam the field drew last frame, as segments (the wood of the trees left out: a tree is a thing), gathered once a frame, when first asked for.</summary>
             private void gatherBeams(BulletField f)
             {
-                solidBeams.Clear();
+                if (beamsGathered)
+                    return;
+
+                beamsGathered = true;
+                drawnBeams.Clear();
 
                 for (int k = 0; k < f.drawnBeamCount && k < f.laserInstances.Length; k++)
                 {
@@ -532,22 +555,49 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                     for (int p = beam.Start; p + 1 < beam.Start + beam.Count && p + 1 < f.laserPointBuffer.Length; p++)
                     {
-                        if (f.laserFadePointBuffer[p] < 0.5f || f.laserFadePointBuffer[p + 1] < 0.5f)
+                        if (f.laserFadePointBuffer[p] <= 0.02f && f.laserFadePointBuffer[p + 1] <= 0.02f)
                             continue;
 
                         float half = Math.Max(f.laserWidthPointBuffer[p], f.laserWidthPointBuffer[p + 1]);
 
-                        if (half > 0.5f)
-                            solidBeams.Add((f.laserPointBuffer[p], f.laserPointBuffer[p + 1], half));
+                        if (half > 0f)
+                            drawnBeams.Add((f.laserPointBuffer[p], f.laserPointBuffer[p + 1], half));
                     }
                 }
             }
 
-            private bool hitsBeam(Vector2 a, Vector2 c, float r, ref Vector2 at, ref Vector2 normal)
+            /// <summary>Is <paramref name="x"/> on a beam drawn last frame, as far round it as a beam hurts (its half width and the character's hitbox, and a little)?</summary>
+            private bool onBeam(BulletField f, Vector2 x)
             {
+                gatherBeams(f);
+
+                foreach (var (p, q, half) in drawnBeams)
+                {
+                    float reach = half + DanmakusuBalance.PLAYER_HITBOX_RADIUS + 2f;
+
+                    if (Math.Max(p.X, q.X) < x.X - reach || Math.Min(p.X, q.X) > x.X + reach || Math.Max(p.Y, q.Y) < x.Y - reach || Math.Min(p.Y, q.Y) > x.Y + reach)
+                        continue;
+
+                    if (distanceToSegment(x, p, q) <= reach)
+                        return true;
+                }
+
+                return false;
+            }
+
+            /// <summary>
+            /// Is a thing of another boss's solid at <paramref name="x"/> - not one of their beams (what is solid only where a beam is drawn is a beam: their laser strikes, walls of beam, things drawn in
+            /// lines of beam)? A thing with a beam for its outline is solid inside the outline.
+            /// </summary>
+            private bool thingAt(BulletField f, Vector2 x, double now) => f.solidAt(x, now, this) && !onBeam(f, x);
+
+            /// <summary>(the bench) Did the bullet fly from <paramref name="a"/> into a beam at <paramref name="c"/> (it goes on through)?</summary>
+            private void countBeamPass(BulletField f, Vector2 a, Vector2 c, float r, double now)
+            {
+                gatherBeams(f);
                 float minX = Math.Min(a.X, c.X), maxX = Math.Max(a.X, c.X), minY = Math.Min(a.Y, c.Y), maxY = Math.Max(a.Y, c.Y);
 
-                foreach (var (p, q, half) in solidBeams)
+                foreach (var (p, q, half) in drawnBeams)
                 {
                     float reach = half + r;
 
@@ -558,16 +608,15 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         continue;
 
                     if (distanceToSegment(a, p, q) <= reach)
-                        continue; // (it was in it already: it does not bounce inside)
+                        continue; // (it was in it already)
 
-                    at = entryBeam(a, c, p, q, reach);
-                    Vector2 near = nearestOn(at, p, q), away = at - near;
-                    normal = away.LengthSquared > 1e-6f ? Vector2.Normalize(away) : -Vector2.Normalize(c - a);
-                    RikaBeamBounces++;
-                    return true;
+                    RikaBeamPasses++;
+
+                    if (f.RikaPauseAt(now))
+                        RikaBeamPassesInPauses++;
+
+                    return;
                 }
-
-                return false;
             }
 
             private bool hitsCircle(BulletField f, Vector2 a, Vector2 c, float r, double now, ref Vector2 at, ref Vector2 normal)
@@ -629,10 +678,26 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             private bool hitsObject(BulletField f, Vector2 a, Vector2 c, double now, ref Vector2 at, ref Vector2 normal)
             {
-                if (!f.solidAt(c, now, this) || f.solidAt(a, now, this))
+                // (the bench: a bullet that went into a boss's beam, on through it)
+                if (RikaCountBeamPasses && f.solidAt(c, now, this) && onBeam(f, c) && !f.solidAt(a, now, this))
+                    RikaThingBeamPasses++;
+
+                // (from nothing solid into a thing: one that went in through a beam lying over a thing - Matenshi's over her wings - is in it already, or it bounced off the beam's edge as it came out)
+                if (!thingAt(f, c, now) || f.solidAt(a, now, this))
                     return false;
 
                 at = entrySolid(f, a, c, now);
+
+                // (the bench: how far from the edge of the nearest beam drawn it bounced - near one, a beam of theirs hurts wider than it is drawn)
+                if (RikaCountBeamPasses)
+                {
+                    float gap = float.MaxValue;
+
+                    foreach (var (p, q, half) in drawnBeams)
+                        gap = Math.Min(gap, distanceToSegment(at, p, q) - half);
+
+                    RikaThingBounceGaps[gap < 6f ? 0 : gap < 20f ? 1 : 2]++;
+                }
 
                 // (which way is out: away from where round it is solid)
                 Vector2 inside = Vector2.Zero;
@@ -641,7 +706,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 {
                     Vector2 way = new Vector2(MathF.Cos(k * MathF.Tau / 8f), MathF.Sin(k * MathF.Tau / 8f));
 
-                    if (f.solidAt(at + way * 5f, now, this))
+                    if (thingAt(f, at + way * 5f, now))
                         inside += way;
                 }
 
@@ -651,23 +716,6 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             // (where along a -> c it first gets in: out at a, in at c - halved six times. One of each kind, without lambdas: a lambda that took a loop's variables made an object for every bullet and every
             // piece of beam, every frame - 194 MB a second on the bench, 2026-11-29)
-            private static Vector2 entryBeam(Vector2 a, Vector2 c, Vector2 p, Vector2 q, float reach)
-            {
-                Vector2 low = a, high = c;
-
-                for (int k = 0; k < 6; k++)
-                {
-                    Vector2 mid = (low + high) * 0.5f;
-
-                    if (distanceToSegment(mid, p, q) <= reach)
-                        high = mid;
-                    else
-                        low = mid;
-                }
-
-                return low;
-            }
-
             private static Vector2 entryCircle(Vector2 a, Vector2 c, Vector2 centre, float reach)
             {
                 Vector2 low = a, high = c;
@@ -710,7 +758,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 {
                     Vector2 mid = (low + high) * 0.5f;
 
-                    if (f.solidAt(mid, now, this))
+                    if (thingAt(f, mid, now))
                         high = mid;
                     else
                         low = mid;

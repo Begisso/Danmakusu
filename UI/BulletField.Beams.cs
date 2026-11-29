@@ -444,11 +444,12 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     laserInstances[i].Bloom = Math.Max(laserInstances[i].Bloom, DanmakusuBalance.LUNA_BLOOM * lunaBlurAt(laserPointBuffer[laserInstances[i].Start + laserInstances[i].Count / 2]));
             }
 
-            drawnBeamCount = beams; // (what Rika's bullets bounce off the next frame)
+            drawnBeamCount = beams;
             renderer.SetLasers(laserPointBuffer, laserWidthPointBuffer, laserDistancePointBuffer, laserFadePointBuffer, pointTotal, laserInstances, beams);
+            bounceRikaBullets(drawTime); // (with the beams as they are now: her bullets go through them)
         }
 
-        /// <summary>How many beams the last frame drew (in <see cref="laserInstances"/>, their points in <see cref="laserPointBuffer"/>): Rika's bullets bounce off the solid ones (2026-11-29).</summary>
+        /// <summary>How many beams the frame drew (in <see cref="laserInstances"/>, their points in <see cref="laserPointBuffer"/>): Rika's bullets go through them, and through what is solid only where they are (2026-11-29).</summary>
         private int drawnBeamCount;
 
         /// <summary>

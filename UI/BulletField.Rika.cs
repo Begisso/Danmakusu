@@ -10,8 +10,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
     {
         // Rika (2026-11-29): in her pauses the circles and sliders are hidden, harmless and mute (what they fire comes from the edges: BossOps' FromWalls); her miniguns' sounds are looped here.
 
-        /// <summary>(the bench, RIKA_BOUNCES=1) How many of Rika's bullets bounced off what: beams, circles, sliders, the bosses' things.</summary>
-        public static int RikaBeamBounces, RikaCircleBounces, RikaSliderBounces, RikaObjectBounces;
+        /// <summary>(the bench, RIKA_BOUNCES=1) How many of Rika's bullets bounced off what: circles, sliders, the bosses' things; and how many times one flew into a beam and on through it (they do not bounce off beams).</summary>
+        public static int RikaBeamPasses, RikaCircleBounces, RikaSliderBounces, RikaObjectBounces;
+
+        /// <summary>(the bench, RIKA_BOUNCES=1) Count <see cref="RikaBeamPasses"/> (it costs: in the game it is not counted).</summary>
+        public static bool RikaCountBeamPasses;
+
+        /// <summary>(the bench, RIKA_BOUNCES=1) How many of Rika's bullets went into a beam of a boss's act and on through it; how far from the nearest beam's edge her bullets bounced off the bosses' things (under 6 px, 6-20, further).</summary>
+        public static int RikaThingBeamPasses, RikaBeamPassesInPauses;
+
+        public static readonly int[] RikaThingBounceGaps = new int[3];
 
         /// <summary>(the bench, CHIYURI_PROBE=1) How many bullets went out of Chiyuri's wall, how many beams they left, how many bullets she shot again.</summary>
         public static int ChiyuriCrossed, ChiyuriBeams, ChiyuriReshot;
@@ -21,6 +29,19 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
         /// <summary>(the bench, YUUMA_PROBE=1) How many bullets went out of the bottom in Yuuma's section, how many fell into her liquid, how many times it drained.</summary>
         public static int YuumaOut, YuumaIn, YuumaDrains;
+
+        /// <summary>Rika's bullets bounce once the frame's beams are drawn, so that they know where the beams are now (they go through them, 2026-11-29).</summary>
+        private void bounceRikaBullets(double now)
+        {
+            if (failed)
+                return;
+
+            foreach (var act in stageActs)
+            {
+                if (act is MinigunAct minigun)
+                    minigun.AfterBeams(this, now);
+            }
+        }
 
         /// <summary>Is Rika on the map (her pictures are loaded only then)?</summary>
         private bool rikaOnMap => Array.Exists(bosses, period => period.Boss?.Mechanic == BossMechanic.Miniguns);
