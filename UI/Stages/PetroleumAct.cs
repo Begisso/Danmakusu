@@ -24,6 +24,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // The liquid is worked out frame by frame (steps of 8 ms); a seek back empties it.
         // Round 607 ("Yuuma toutetsu - surface ellipses removed. Water splash height quadrupled. Waving amplitude doubled"): no row of ellipses on its surface any more (nor flying up as it drains); the
         // splashes spout twice as fast (YUUMA_GEYSER_SPEED 2.4: four times as high under the same fall), and every kick of the surface is twice as strong (YUUMA_WAVE_KICK 0.24: the waves twice as high).
+        // Round 613 ("her ballistic ellipses size and bullet counts doubled. liquid splash bullets gravity halved, height additionally doubled"; "splash bullets size depend on size of bullets which
+        // entered liquid but halved"): her fans are YUUMA_FAN 10 ellipses YUUMA_FAN_DEGREES 7.5 apart (as wide a fan, the middle two on either side of the aim), YUUMA_FAN_SIZE twice a plain bullet's
+        // size; the splashes fall with YUUMA_GEYSER_GRAVITY, half her fans' fall - twice as high at the same speed -, each half the size of what fell in (YUUMA_GEYSER_SIZE of its radius).
         // ======================================================================================================================================================
 
         private sealed class PetroleumAct : StageAct
@@ -154,16 +157,22 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 b.Untraced = true;
                 Bullets[index] = b;
                 inside.Add(index);
-                splash(f, t, to);
+                splash(f, t, to, emitter.VisualRadius);
                 YuumaIn++;
                 return true;
             }
 
-            /// <summary>Where something falls in: the surface is kicked down there, and three small ellipses spout up out of it.</summary>
-            private void splash(BulletField f, double t, Vector2 at)
+            /// <summary>Where something <paramref name="fell"/> px in radius falls in: the surface is kicked down there, and three ellipses half its size spout up out of it.</summary>
+            private void splash(BulletField f, double t, Vector2 at, float fell)
             {
                 kick(f, at.X, DanmakusuBalance.YUUMA_WAVE_KICK);
-                float radius = f.stageBaseRadius(Period) * DanmakusuBalance.YUUMA_GEYSER_SIZE;
+                float radius = Math.Max(fell, 1f) * DanmakusuBalance.YUUMA_GEYSER_SIZE; // (half what fell in: round 613)
+
+                if (YuumaProbing)
+                {
+                    YuumaFellSizeSum += fell;
+                    YuumaSplashSizeSum += radius;
+                }
                 float fan = DanmakusuBalance.YUUMA_GEYSER_FAN_DEGREES * MathF.PI / 180f;
                 Vector2 top = new Vector2(at.X, surfaceAt(f, at.X) - 1f);
 
@@ -171,7 +180,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 {
                     float angle = -MathF.PI / 2f + fan * (k / (float)Math.Max(DanmakusuBalance.YUUMA_GEYSER - 1, 1) - 0.5f);
                     Vector2 velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * plainSpeed * DanmakusuBalance.YUUMA_GEYSER_SPEED;
-                    var spout = dark(f, t, top, velocity, radius, true);
+                    var spout = dark(f, t, top, velocity, radius, true, DanmakusuBalance.YUUMA_GEYSER_GRAVITY);
                     AddBullet(spout);
 
                     // (the bench: how high the straight-up one rises - its highest point on its own flight, followed every 4 ms)
@@ -196,16 +205,16 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 }
             }
 
-            /// <summary>One of her dark purple ellipses (black-edged), falling.</summary>
-            private StageBullet dark(BulletField f, double t0, Vector2 from, Vector2 velocity, float radius, bool falls)
+            /// <summary>One of her dark purple ellipses (black-edged), falling (with <paramref name="gravity"/>, or her fans' fall).</summary>
+            private StageBullet dark(BulletField f, double t0, Vector2 from, Vector2 velocity, float radius, bool falls, float gravity = DanmakusuBalance.YUUMA_GRAVITY)
             {
-                Vector2 acc = falls ? new Vector2(0f, DanmakusuBalance.YUUMA_GRAVITY) : Vector2.Zero;
+                Vector2 acc = falls ? new Vector2(0f, gravity) : Vector2.Zero;
                 double until = 30000;
 
                 // (when it has fallen out of the bottom)
                 if (falls)
                 {
-                    float drop = bottom(f) + 60f - from.Y, g = DanmakusuBalance.YUUMA_GRAVITY;
+                    float drop = bottom(f) + 60f - from.Y, g = gravity;
                     until = (-velocity.Y + MathF.Sqrt(Math.Max(velocity.Y * velocity.Y + 2f * g * drop, 0f))) / g;
                 }
 
@@ -248,11 +257,22 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     {
                         float turn = apart * (i - (DanmakusuBalance.YUUMA_FAN - 1) * 0.5f);
                         int index = Bullets.Count;
-                        AddBullet(dark(f, fans[k], from, turned(aim, turn), f.stageBaseRadius(Period), true));
+                        AddBullet(dark(f, fans[k], from, turned(aim, turn), f.stageBaseRadius(Period) * DanmakusuBalance.YUUMA_FAN_SIZE, true)); // (twice a plain bullet's size: round 613)
 
                         if (Bullets.Count > index)
+                        {
                             falling.Add(index);
+
+                            if (YuumaProbing)
+                            {
+                                YuumaFanBullets++;
+                                YuumaFanSizeShare += Bullets[index].Radius / f.stageBaseRadius(Period);
+                            }
+                        }
                     }
+
+                    if (YuumaProbing)
+                        YuumaFanCount++;
                 }
 
                 // the liquid's surface, in steps of 8 ms
@@ -304,7 +324,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     Bullets[i] = b;
                     falling.RemoveAt(k);
                     inside.Add(i);
-                    splash(f, now, at);
+                    splash(f, now, at, b.Radius);
                     YuumaIn++;
                 }
 

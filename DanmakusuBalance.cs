@@ -5212,7 +5212,8 @@ namespace osu.Game.Rulesets.Danmakusu
         // speeding up over so many beats to so many times a plain bullet's speed, turning towards the player at most so many degrees a beat for so many beats; its limbs swinging so far (radians)
         public const float MAMIZOU_RING_INNER = 2f;
         public const float MAMIZOU_RING_OUTER = 4f;
-        public const double MAMIZOU_EVERY_BEATS = 16;
+        public const double MAMIZOU_EVERY_BEATS = 8; // (16 until round 613, "Double the frequency of ring mechanic")
+        public const int MAMIZOU_SCREEN_EVERY_MARKS = 2; // (the bullets on the screen become humans at every second of those: every 16 beats, as before)
         public const double MAMIZOU_WARN_BEATS = 2;
         public const int MAMIZOU_MOST = 24; // (96 on the first bench run: a closed band of them round the player, no way out)
         public const int MAMIZOU_EVERY_ON_SCREEN = 8;
@@ -5229,13 +5230,15 @@ namespace osu.Game.Rulesets.Danmakusu
         // raises the liquid so many px (up to half the screen), what is in it is so much as fast; so many half-size (this share) ellipses spout from where something falls in, so fast (times a plain
         // bullet), over so many degrees; it drains every so many beats; so see-through; its waves: a kick (px/ms), how hard neighbouring columns pull, how hard each is pulled back, how fast they calm
         public const double YUUMA_FAN_EVERY_BEATS = 2;
-        public const int YUUMA_FAN = 5;
-        public const float YUUMA_FAN_DEGREES = 15f;
+        public const int YUUMA_FAN = 10; // (5 until round 613, "her ballistic ellipses size and bullet counts doubled")
+        public const float YUUMA_FAN_DEGREES = 7.5f; // (15 until then: as wide a fan, twice as dense)
+        public const float YUUMA_FAN_SIZE = 2f; // (her fans' ellipses so many times a plain bullet's size: 1 until then)
         public const float YUUMA_GRAVITY = DEATH_GRAVITY / 4f;
         public const float YUUMA_RISE_PX = 0.8f;
         public const float YUUMA_SLOW = 0.5f;
         public const int YUUMA_GEYSER = 3;
-        public const float YUUMA_GEYSER_SIZE = 0.5f;
+        public const float YUUMA_GEYSER_SIZE = 0.5f; // (since round 613 of the size of what fell in: "splash bullets size depend on size of bullets which entered liquid but halved" - of a plain bullet's before)
+        public const float YUUMA_GEYSER_GRAVITY = YUUMA_GRAVITY / 2f; // (the splashes' fall: half her fans' since round 613, "liquid splash bullets gravity halved, height additionally doubled" - twice as high at the same speed)
         public const float YUUMA_GEYSER_SPEED = 2.4f; // (1.2 until round 607, "Water splash height quadrupled": twice as fast up, four times as high)
         public const float YUUMA_GEYSER_FAN_DEGREES = 30f;
         public const double YUUMA_RESET_BEATS = 32;

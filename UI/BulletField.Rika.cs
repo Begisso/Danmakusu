@@ -35,6 +35,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         /// <summary>(the bench, MAMIZOU_PROBE=1) How many of Mamizou's humans came out of the ring round the player, and of the bullets on the screen.</summary>
         public static int MamizouFromRing, MamizouFromScreen;
 
+        /// <summary>(the bench, MAMIZOU_PROBE=1, round 613) Over every frame drawn: humans there, humans on the screen, humans drawn; and how many frames.</summary>
+        public static long MamizouAliveSum, MamizouOnScreenSum, MamizouDrawnSum, MamizouFrames;
+
         /// <summary>(the bench, YUUMA_PROBE=1) How many bullets went out of the bottom in Yuuma's section, how many fell into her liquid, how many times it drained.</summary>
         public static int YuumaOut, YuumaIn, YuumaDrains;
 
@@ -47,6 +50,14 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         public static int YuumaSplashes, YuumaWaveFrames, YuumaSurfaceMost;
 
         public static bool YuumaProbing;
+
+        /// <summary>(the bench, YUUMA_PROBE=1, round 613) The sizes (radii, px) of what fell into her liquid and of the splashes it made, added up.</summary>
+        public static double YuumaFellSizeSum, YuumaSplashSizeSum;
+
+        /// <summary>(the bench, YUUMA_PROBE=1, round 613) Her fans: how many, how many bullets in them, and their sizes as shares of a plain bullet's, added up.</summary>
+        public static int YuumaFanCount, YuumaFanBullets;
+
+        public static double YuumaFanSizeShare;
 
         /// <summary>(the bench, HIT_TIMES=1) What of Rikako's hurt last: a part of a satellite, its beam or its grid (round 609).</summary>
         public static string RikakoHurtBy = "";

@@ -19,6 +19,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // the screen right then becomes one where it is (taken: at most MAMIZOU_MOST_ON_SCREEN). They stand still, face the player, speed up over MAMIZOU_ACCEL_BEATS to MAMIZOU_SPEED times a plain
         // bullet's speed and turn towards the player at most MAMIZOU_TURN_DEGREES a beat for MAMIZOU_HOMING_BEATS, then fly straight on out. They hurt like a slider body.
         // They move frame by frame (in steps of 10 ms; the player is where they are then); a seek back loses those that were out and counts again from then.
+        // Round 613 ("she is very performance heavy. Double the frequency of ring mechanic. human laserbeams movement does not change but they are always faced top"): the ring every MAMIZOU_EVERY_BEATS 8
+        // (16 before), the bullets on the screen still every 16 (every MAMIZOU_SCREEN_EVERY_MARKS-th mark); every human upright, its head to the top of the screen, however it moves; drawn without the
+        // glow round it (three layers of a beam, not six) and not at all off the screen - on the map the user played (Camellia, BRACE FOR FRICKING IMPACT [RELENTLESS]) about forty were drawn every frame,
+        // each 23 points with a rounded bend at every one: the drawing, which the bench does not time (its logic was 2.5 ms a frame there, and the game's log had no slow second).
         // ======================================================================================================================================================
 
         private sealed class IllusionsAct : StageAct
@@ -35,7 +39,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             private readonly double beat;
             private readonly double[] marks;
-            private readonly bool[] spawned, converted;
+            private readonly bool[] spawned, converted, converts; // (converts: whether bullets on the screen become humans at that mark - every MAMIZOU_SCREEN_EVERY_MARKS-th since round 613)
             private readonly List<Human> humans = new List<Human>();
             private readonly List<Vector2> line = new List<Vector2>(32);
             private int recorded, convertCount, convertedNow;
@@ -64,6 +68,14 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 marks = list.ToArray();
                 spawned = new bool[marks.Length];
                 converted = new bool[marks.Length];
+                converts = new bool[marks.Length];
+
+                // (the ring every MAMIZOU_EVERY_BEATS - twice as often since round 613, "Double the frequency of ring mechanic" -, the bullets on the screen at every second mark, as often as before)
+                for (int k = 0; k < marks.Length; k++)
+                {
+                    converts[k] = (k + 1) % DanmakusuBalance.MAMIZOU_SCREEN_EVERY_MARKS == 0;
+                    converted[k] = !converts[k];
+                }
                 Start = period.ShootStart;
                 End = period.End + 40000;
                 AbsorbFrom = period.ShootStart;
@@ -87,7 +99,10 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 for (int k = 0; k < marks.Length; k++)
                 {
                     if (marks[k] > time)
-                        spawned[k] = converted[k] = false;
+                    {
+                        spawned[k] = false;
+                        converted[k] = !converts[k];
+                    }
                 }
             }
 
@@ -229,8 +244,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 float swing = DanmakusuBalance.MAMIZOU_WIGGLE;
                 float time = (float)(t / 1000.0);
 
-                // (the head points the way it goes: the picture's up turned to its heading)
-                float c = MathF.Cos(h.Heading + MathF.PI / 2f), s = MathF.Sin(h.Heading + MathF.PI / 2f);
+                // (upright, the head to the top of the screen, whichever way it goes - round 613, "movement does not change but they are always faced top"; the head pointed the way it went before)
+                const float c = 1f, s = 0f;
 
                 foreach (var (x, y, part) in outline)
                 {
@@ -261,16 +276,33 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 var core = new Color4(0.98f, 0.97f, 1f, 1f);
                 var border = DanmakusuBalance.BorderColour(new Color4(0.62f, 0.38f, 0.95f, 1f)); // (the picture's purple)
-                float width = half(f);
+                float width = half(f), reach = height(f);
+                int onScreen = 0, drawn = 0;
 
                 foreach (var h in humans)
                 {
                     if (t < h.Born)
                         continue;
 
-                    shape(f, h, placeAt(h, t), t);
-                    f.addPlainBeam(line, width, core, border, ref beams, ref pointTotal, null, null, null, 0.5f);
+                    Vector2 at = placeAt(h, t);
+
+                    if (at.X >= f.stageMin.X && at.X <= f.stageMax.X && at.Y >= f.stageMin.Y && at.Y <= f.stageMax.Y)
+                        onScreen++;
+
+                    // (one out of the screen is not drawn; and no glow round them - three layers of the beam, not six: round 613, "she is very performance heavy" - forty of them at once on a dense map,
+                    // each 23 points with a rounded bend at every one)
+                    if (at.X < f.stageMin.X - reach || at.X > f.stageMax.X + reach || at.Y < f.stageMin.Y - reach || at.Y > f.stageMax.Y + reach)
+                        continue;
+
+                    shape(f, h, at, t);
+                    f.addPlainBeam(line, width, core, border, ref beams, ref pointTotal);
+                    drawn++;
                 }
+
+                MamizouAliveSum += humans.Count;
+                MamizouOnScreenSum += onScreen;
+                MamizouDrawnSum += drawn;
+                MamizouFrames++;
             }
 
             public override bool Hurts(BulletField f, double now)
