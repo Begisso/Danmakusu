@@ -39,6 +39,11 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // and the acts'. A boss's act that says it hurts where one of its beams is drawn is a beam there too (thingAt), so the things still bounce them but the beams do not. The bounces are worked out
         // once the field has drawn the frame's beams (AfterBeams). A bullet bounces only when it goes from nothing solid into a thing. One that came through a beam lying over a thing is in it already: it
         // bounced off the beam's edge as it came out of the beam.
+        // Round 605 ("Rika - Attack phase - minigun bullets 2x speed. Pause phase - all bullets 0.5x speed. Tech circle transparent"): the attacks' ellipses fly RIKA_SPEED 3 times a stage bullet's speed
+        // (1.5 before), the pauses' streams RIKA_PAUSE_SPEED 0.75 (1.5 before); in her pauses every ring's bullets go by a clock half as fast (BossEffects, RIKA_PAUSE_SLOWED), those that come in from the
+        // edges and those already out; the beams keep their speed. The tech circle's rings are RIKA_TECH_ALPHA 0.5 see-through (the arrows round it as they were). The circles and sliders that can be
+        // bounced off are gathered once a frame (gatherObjects): every bullet looked through every circle of the map before, 11 µs a bullet by 1:30 of the boss rush; in a pause with no other boss's things
+        // on there is nothing to bounce off and the bullets are not looked at.
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
@@ -100,6 +105,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             }
 
             private float speed => stageBulletSpeed(Period) * DanmakusuBalance.RIKA_SPEED;
+
+            private float pauseSpeed => stageBulletSpeed(Period) * DanmakusuBalance.RIKA_PAUSE_SPEED;
 
             private static float gunLength(BulletField f) => (f.stageMax.Y - f.stageMin.Y) * DanmakusuBalance.RIKA_GUN_LENGTH;
 
@@ -407,7 +414,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                             if (!pauseGun(f, p, gun, t0, f.characterPosition, out Vector2 middle, out Vector2 way))
                                 continue;
 
-                            add(f, t0, barrel(f, middle, way, p.Made + gun), way * speed, gun);
+                            add(f, t0, barrel(f, middle, way, p.Made + gun), way * pauseSpeed, gun);
                         }
                     }
                 }
@@ -481,8 +488,18 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 while (firstLive < Bullets.Count && Bullets[firstLive].Until < from && bounces[firstLive] == 0)
                     firstLive++;
 
+                // (the circles and sliders harmless - her pauses - and no other boss's things on: nothing to bounce off, nothing to look at; round 605, when her slower streams and the slowed rings made
+                // more to look at)
+                if (!others && f.ObjectsHarmless(now) && !RikaCountBeamPasses)
+                    return;
+
+                gatherObjects(f, now);
+
                 for (int i = firstLive; i < Bullets.Count; i++)
                 {
+                    if (RikaTimeBounces)
+                        RikaLoopSteps++;
+
                     var b = Bullets[i];
 
                     if (b.T0 >= now || b.Until < from || bounces[i] >= DanmakusuBalance.RIKA_BOUNCES || b.Legs == null)
@@ -496,7 +513,20 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                         continue;
 
                     Vector2 at = default, normal = default;
-                    bool hit = hitsCircle(f, a, c, r, now, ref at, ref normal) || hitsSlider(f, a, c, r, now, ref at, ref normal);
+                    bool hit;
+
+                    if (RikaTimeBounces)
+                    {
+                        RikaLiveChecks++;
+                        long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        hit = hitsCircle(f, a, c, r, now, ref at, ref normal);
+                        long s1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        hit = hit || hitsSlider(f, a, c, r, now, ref at, ref normal);
+                        RikaCircleTicks += s1 - s0;
+                        RikaSliderTicks += System.Diagnostics.Stopwatch.GetTimestamp() - s1;
+                    }
+                    else
+                        hit = hitsCircle(f, a, c, r, now, ref at, ref normal) || hitsSlider(f, a, c, r, now, ref at, ref normal);
 
                     // (no beam is bounced off - the map's, the bosses', the acts': "exclude ricocheting from laserbeams", 2026-11-29; the bench counts the bullets that fly into one)
                     if (!hit && RikaCountBeamPasses)
@@ -619,18 +649,97 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 }
             }
 
-            private bool hitsCircle(BulletField f, Vector2 a, Vector2 c, float r, double now, ref Vector2 at, ref Vector2 normal)
+            // (the circles and sliders that can be bounced off this frame, gathered once a frame: until round 605 every bullet looked through every circle of the map from the first one - 11 µs a bullet
+            // by 1:30 of the boss rush, frames of 13 ms in her attacks)
+            private readonly List<CircleZone> shownCircles = new List<CircleZone>();
+            private readonly List<SliderZone> shownSliders = new List<SliderZone>();
+            private double longestSlider = -1;
+
+            private void gatherObjects(BulletField f, double now)
             {
-                foreach (var zone in f.circleZones)
+                shownCircles.Clear();
+                shownSliders.Clear();
+
+                // (from the first circle that is not over: they are in time order)
+                var circles = f.circleZones;
+                int lo = 0, hi = circles.Length;
+
+                while (lo < hi)
                 {
+                    int mid = (lo + hi) / 2;
+
+                    if (circles[mid].Time + 50 < now)
+                        lo = mid + 1;
+                    else
+                        hi = mid;
+                }
+
+                if (RikaScanFromFirst)
+                    lo = 0;
+
+                for (int k = lo; k < circles.Length; k++)
+                {
+                    var zone = circles[k];
                     double shown = zone.Source?.TimePreempt ?? 600;
 
                     if (zone.Time - shown > now)
-                        break; // (in time order)
+                        break;
 
                     if (now > zone.Time + 50 || f.ObjectsHarmless(zone.Time))
                         continue;
 
+                    shownCircles.Add(zone);
+                }
+
+                if (f.ObjectsHarmless(now))
+                    return;
+
+                // (from the first slider that can still be on: one that started more than the longest slider's length ago is over)
+                var sliders = f.sliderZones;
+
+                if (longestSlider < 0)
+                {
+                    longestSlider = 0;
+
+                    foreach (var zone in sliders)
+                        longestSlider = Math.Max(longestSlider, zone.EndTime - zone.StartTime);
+                }
+
+                lo = 0;
+                hi = sliders.Length;
+
+                while (lo < hi)
+                {
+                    int mid = (lo + hi) / 2;
+
+                    if (sliders[mid].StartTime + longestSlider < now)
+                        lo = mid + 1;
+                    else
+                        hi = mid;
+                }
+
+                if (RikaScanFromFirst)
+                    lo = 0;
+
+                for (int k = lo; k < sliders.Length; k++)
+                {
+                    var zone = sliders[k];
+                    double shown = zone.Source?.TimePreempt ?? 600;
+
+                    if (zone.StartTime - shown > now)
+                        break;
+
+                    if (now > zone.EndTime || zone.FallSpeed > 0f || zone.Orbit != null || zone.Points.Length == 0)
+                        continue;
+
+                    shownSliders.Add(zone);
+                }
+            }
+
+            private bool hitsCircle(BulletField f, Vector2 a, Vector2 c, float r, double now, ref Vector2 at, ref Vector2 normal)
+            {
+                foreach (var zone in shownCircles)
+                {
                     float reach = zone.Radius + r;
 
                     if (Vector2.DistanceSquared(c, zone.Position) > reach * reach || Vector2.DistanceSquared(a, zone.Position) <= reach * reach)
@@ -648,19 +757,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             private bool hitsSlider(BulletField f, Vector2 a, Vector2 c, float r, double now, ref Vector2 at, ref Vector2 normal)
             {
-                if (f.ObjectsHarmless(now))
-                    return false;
-
-                foreach (var zone in f.sliderZones)
+                foreach (var zone in shownSliders)
                 {
-                    double shown = zone.Source?.TimePreempt ?? 600;
-
-                    if (zone.StartTime - shown > now)
-                        break; // (in time order)
-
-                    if (now > zone.EndTime || zone.FallSpeed > 0f || zone.Orbit != null || zone.Points.Length == 0)
-                        continue;
-
                     float reach = zone.Radius + r;
 
                     if (!nearPath(zone.Points, c, reach) || nearPath(zone.Points, a, reach))
@@ -992,12 +1090,13 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
                 // (her tech circle, the user's second picture: three rings of glowing arcs, each turning the other way from the next, added over what is under them)
                 float shown = smoothStep(age / 300.0) * smoothStep(left / 300.0);
+                float rings = shown * DanmakusuBalance.RIKA_TECH_ALPHA; // (see-through: round 605, "Tech circle transparent")
                 Vector2 player = f.characterPosition;
                 float across = f.circleRadius * DanmakusuBalance.RIKA_TECH_SIZE;
                 float turn = (float)(t / 1000.0 * DanmakusuBalance.RIKA_TECH_SPIN);
-                f.stageOrbs.Add(StageTexture.RikaTechOuter, player, new Vector2(across), turn, shown, Color4.White, additive: true);
-                f.stageOrbs.Add(StageTexture.RikaTechInner, player, new Vector2(across), -turn * 1.5f, shown, Color4.White, additive: true);
-                f.stageOrbs.Add(StageTexture.RikaTechLens, player, new Vector2(across), turn * 2f, shown, Color4.White, additive: true);
+                f.stageOrbs.Add(StageTexture.RikaTechOuter, player, new Vector2(across), turn, rings, Color4.White, additive: true);
+                f.stageOrbs.Add(StageTexture.RikaTechInner, player, new Vector2(across), -turn * 1.5f, rings, Color4.White, additive: true);
+                f.stageOrbs.Add(StageTexture.RikaTechLens, player, new Vector2(across), turn * 2f, rings, Color4.White, additive: true);
 
                 // (four blue arrows round it, pointing in at the player, closing in and out a little)
                 float bob = 1f + 0.08f * MathF.Sin((float)(t / 1000.0 * MathF.Tau * 1.5));

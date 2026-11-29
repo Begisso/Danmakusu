@@ -21,6 +21,14 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
         public static readonly int[] RikaThingBounceGaps = new int[3];
 
+        /// <summary>(the bench, RIKA_COST=1) What Rika's bounces cost: steps of the loop over her bullets, live bullets looked at, and the time in the circles' and the sliders' checks (Stopwatch ticks).</summary>
+        public static bool RikaTimeBounces;
+
+        public static long RikaLoopSteps, RikaLiveChecks, RikaCircleTicks, RikaSliderTicks;
+
+        /// <summary>(the bench, RIKA_SCAN_ALL=1) Rika's bounces look through the circles and sliders from the first of the map, as before round 605 (the same bounces must come out).</summary>
+        public static bool RikaScanFromFirst;
+
         /// <summary>(the bench, CHIYURI_PROBE=1) How many bullets went out of Chiyuri's wall, how many beams they left, how many bullets she shot again.</summary>
         public static int ChiyuriCrossed, ChiyuriBeams, ChiyuriReshot;
 

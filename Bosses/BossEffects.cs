@@ -287,6 +287,22 @@ namespace osu.Game.Rulesets.Danmakusu.Bosses
                     continue;
                 }
 
+                // Rika (round 605, 2026-11-29: "Pause phase - all bullets 0.5x speed"): in her pauses (not in a spinner: the same as BulletField.RikaPauseAt) every ring's bullets fly half as fast,
+                // those that come in from the edges and those already out; her own streams are made slower (RIKA_PAUSE_SPEED)
+                if (period.Boss?.Mechanic == BossMechanic.Miniguns)
+                {
+                    if (period.Kind != BossKind.Spinner)
+                    {
+                        foreach (var (start, end) in BossOps.PausesWithTail(period))
+                        {
+                            if (end > start && DanmakusuBalance.RIKA_PAUSE_SLOWED != 1)
+                                windows.Add((start, end, 0f, DanmakusuBalance.RIKA_PAUSE_SLOWED, DanmakusuBalance.RIKA_PAUSE_SLOWED, (int)BossMechanic.Miniguns));
+                        }
+                    }
+
+                    continue;
+                }
+
                 if (period.Boss?.Mechanic != BossMechanic.Blindness)
                     continue;
 

@@ -5158,7 +5158,9 @@ namespace osu.Game.Rulesets.Danmakusu
         public const double RIKA_WARN_MS = 2450;
         public const double RIKA_FIRE_EVERY_BEATS = 0.05; // (0.1 until the next round the same day, "Double the amount")
         public const float RIKA_SPREAD_DEGREES = 30f;
-        public const float RIKA_SPEED = 1.5f;
+        public const float RIKA_SPEED = 3f; // (her attacks' bullets: 1.5 until round 605, "Attack phase - minigun bullets 2x speed")
+        public const float RIKA_PAUSE_SPEED = 0.75f; // (her pauses' streams: as fast as the attacks' until then, 1.5; "Pause phase - all bullets 0.5x speed")
+        public const double RIKA_PAUSE_SLOWED = 0.5; // (in her pauses every ring's bullets go by a clock this many times as fast: BossEffects)
         public const int RIKA_BOUNCES = 3;
         public const double RIKA_PAUSE_FIRE_EVERY_BEATS = 0.1; // (0.2 until then: still half as often)
         public const float RIKA_GUN_LENGTH = 0.648f; // (the muzzle, the barrels and the clamp, so many screen heights long: 1.04 for the whole gun until the housing was cut off, 2026-11-29, "Right part should be removed" - the same size, "4x size overall")
@@ -5180,6 +5182,7 @@ namespace osu.Game.Rulesets.Danmakusu
         public const float RIKA_FRAME_ALPHA = 0.9f;
         public const float RIKA_TECH_SIZE = 5f;
         public const float RIKA_TECH_SPIN = 60f;
+        public const float RIKA_TECH_ALPHA = 0.5f; // (the tech circle's rings so see-through: whole until round 605, "Tech circle transparent")
         public const float RIKA_ARROW_OUT = 1.3f;
 
         // Mamizou Futatsuiwa (2026-11-29): the ring round the player from so many to so many circle radii; every so many beats, after the ring flashes white so long, every second bullet that passed
