@@ -26,6 +26,12 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         // pointing in. Every ellipse bounces (at most RIKA_BOUNCES times) off what it flies into: the circles while they are shown, the sliders' bodies, every solid beam on the screen, and whatever the
         // bosses' acts say hurts there - moons, boats, anchors... (BulletField.solidAt) -, worked out frame by frame. A seek back makes the attacks' bullets again from where they were fired (flying
         // straight, the bounces from then on); the pauses' streams go on from then.
+        // The next round the same day ("4x more minigun size. Barrel tips gradual orange heat. Can appear from side walls too. Tech circle is this instead. Push interface further to edge Bullets evenly
+        // come out of barrels. Double the amount. Shake happens when shoot in this phase too"): the miniguns are RIKA_GUN_LENGTH 1.04 screen heights long (four times as big), RIKA_GUN_INSIDE of them in the
+        // screen; every second attack's come out of the side wall further from the player; their barrels' tips glow orange as they fire (StageTexture.RikaGunHeat added over them, to 63 % in RIKA_HEAT_MS,
+        // cooling over RIKA_COOL_MS); each shot comes out of the next of the six barrels across the muzzle (barrel()); twice as many bullets, the pauses' still half as many; the screen shakes as hard
+        // in the pauses as in the attacks (both 1: 2 px); the tech circle is the user's second picture (glowing blue arcs, three rings turning in turn opposite ways, added); the interface is
+        // RIKA_FRAME_OUT_X / _Y times the screen; the pauses' bullets are made 120 ms before they are fired, aimed at the player then (foreseen).
         // ======================================================================================================================================================
 
         private sealed class MinigunAct : StageAct
@@ -89,7 +95,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
 
             private static float gunLength(BulletField f) => (f.stageMax.Y - f.stageMin.Y) * DanmakusuBalance.RIKA_GUN_LENGTH;
 
-            private const float gun_aspect = 415f / 1536f; // (the picture's height over its length)
+            private const float gun_aspect = 487f / 1800f; // (the picture's height over its length)
             private const double slide_ms = 300;
 
             // ---- where things are ----
@@ -149,7 +155,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 way = inward(a.Wall);
                 float shown = smoothStep((t - a.Start) / slide_ms) * (1f - smoothStep((t - a.End) / slide_ms));
                 Vector2 seat = onWall(f, a.Wall, (gun + 0.5f) / DanmakusuBalance.RIKA_GUNS);
-                middle = seat + way * (length * 0.15f - length * (1f - shown)); // (a third of it past the wall; it slides in and out along its way)
+                float inside = DanmakusuBalance.RIKA_GUN_INSIDE;
+                middle = seat + way * (length * (inside - 0.5f) - length * (inside + 0.05f) * (1f - shown)); // (RIKA_GUN_INSIDE of it in the screen; it slides in and out along its way)
                 return true;
             }
 
@@ -167,7 +174,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 Vector2 into = Vector2.Normalize((low + high) * 0.5f - corner);
                 float length = gunLength(f);
                 float shown = smoothStep((t - p.Start - slide_ms) / (p.Fire - p.Start - slide_ms)) * (1f - smoothStep((t - p.Stop) / (p.End - p.Stop)));
-                middle = corner + into * (length * 0.35f - length * 1.2f * (1f - shown));
+                float inside = DanmakusuBalance.RIKA_GUN_INSIDE;
+                middle = corner + into * (length * (inside - 0.5f) - length * (inside + 0.05f) * (1f - shown)); // (as far in as on a wall)
                 Vector2 aim = player - middle;
                 way = aim.LengthSquared > 1f ? Vector2.Normalize(aim) : into;
                 return true;
@@ -314,8 +322,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     if (a.Start > now)
                         break;
 
+                    // (every second attack from a side wall - the one further from the player: 2026-11-29, "Can appear from side walls too")
                     if (a.Wall < 0)
-                        a.Wall = wallBehind(f);
+                        a.Wall = Array.IndexOf(attacks, a) % 2 == 1 ? (f.characterPosition.X < (f.stageMin.X + f.stageMax.X) * 0.5f ? 1 : 0) : wallBehind(f);
 
                     for (; a.Made < 100000; a.Made++)
                     {
@@ -329,7 +338,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                             attackGun(f, a, gun, t0, out Vector2 middle, out Vector2 way);
                             float turn = spread * ((a.Made * 0.6180339f + gun * 0.37f) % 1f - 0.5f);
                             Vector2 velocity = turned(way, turn) * speed;
-                            add(f, t0, middle + way * gunLength(f) * 0.5f, velocity, gun);
+                            add(f, t0, barrel(f, middle, way, a.Made + gun), velocity, gun);
                         }
                     }
                 }
@@ -346,7 +355,8 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     {
                         double t0 = p.Fire + p.Made * pauseEvery;
 
-                        if (t0 >= p.Stop || t0 > now)
+                        // (made 120 ms before it is fired, aimed at where the player is then: so that it is there to be foreseen - a hit by one 7 ms old, 2026-11-29)
+                        if (t0 >= p.Stop || t0 > now + 120)
                             break;
 
                         for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
@@ -354,12 +364,51 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                             if (!pauseGun(f, p, gun, t0, f.characterPosition, out Vector2 middle, out Vector2 way))
                                 continue;
 
-                            add(f, t0, middle + way * gunLength(f) * 0.5f, way * speed, gun);
+                            add(f, t0, barrel(f, middle, way, p.Made + gun), way * speed, gun);
                         }
                     }
                 }
 
                 bounce(f, now);
+            }
+
+            /// <summary>
+            /// Where shot <paramref name="shot"/> of a minigun comes out: at its muzzle, across the bundle of its six barrels in turn (2026-11-29, "Bullets evenly come out of barrels"). The bundle is
+            /// above the middle of the picture (its axis 45 % of the way down), its barrels 12 % of the picture's height either side of it.
+            /// </summary>
+            private static Vector2 barrel(BulletField f, Vector2 middle, Vector2 way, int shot)
+            {
+                float length = gunLength(f), height = length * gun_aspect;
+                Vector2 across = new Vector2(way.Y, -way.X); // (the picture's down, as it is turned)
+                float place = (shot * 5 % 6 - 2.5f) / 2.5f; // (0..5 in the order 0, 5, 4, 3, 2, 1: every barrel once in six)
+                return middle + way * length * 0.5f + across * height * (-0.047f + 0.12f * place);
+            }
+
+            /// <summary>0..1: how hot the barrels' tips are at <paramref name="t"/>: they heat up while they fire, and cool down after.</summary>
+            private double heatOf(double t)
+            {
+                static double heated(double from, double to, double t)
+                {
+                    if (t < from)
+                        return 0;
+
+                    double hot = 1 - Math.Exp(-(Math.Min(t, to) - from) / DanmakusuBalance.RIKA_HEAT_MS);
+                    return t <= to ? hot : hot * Math.Exp(-(t - to) / DanmakusuBalance.RIKA_COOL_MS);
+                }
+
+                foreach (var a in attacks)
+                {
+                    if (t >= a.Start && t <= a.End + slide_ms)
+                        return heated(a.Fire, a.End, t);
+                }
+
+                foreach (var p in pauses)
+                {
+                    if (t >= p.Start && t < p.End)
+                        return heated(p.Fire, p.Stop, t);
+                }
+
+                return 0;
             }
 
             // ---- the bounces ----
@@ -742,7 +791,7 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
                     {
                         if (attackGun(f, a, gun, t, out Vector2 middle, out Vector2 way))
-                            drawGun(f, frame, middle, way, size, firing == 1, t, gun);
+                            drawGun(f, frame, middle, way, size, firing == 1, t, gun, (float)heatOf(t));
                     }
                 }
 
@@ -751,25 +800,29 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     for (int gun = 0; gun < DanmakusuBalance.RIKA_GUNS; gun++)
                     {
                         if (pauseGun(f, p, gun, t, f.characterPosition, out Vector2 middle, out Vector2 way))
-                            drawGun(f, frame, middle, way, size, firing == 2, t, gun);
+                            drawGun(f, frame, middle, way, size, firing == 2, t, gun, (float)heatOf(t));
                     }
 
                     drawPause(f, p, t);
                 }
             }
 
-            private static void drawGun(BulletField f, StageTexture frame, Vector2 middle, Vector2 way, Vector2 size, bool fires, double t, int gun)
+            private static void drawGun(BulletField f, StageTexture frame, Vector2 middle, Vector2 way, Vector2 size, bool fires, double t, int gun, float heat)
             {
                 float degrees = MathF.Atan2(way.Y, way.X) * 180f / MathF.PI + 180f; // (the muzzle is on the left of the picture)
                 f.stageFront.Add(frame, middle, size, degrees, 1f, Color4.White);
 
+                // (the barrels' tips glow orange as they heat up - strongest at the muzzle, fading back along the barrels: 2026-11-29, "Barrel tips gradual orange heat")
+                if (heat > 0.01f)
+                    f.stageFront.Add(StageTexture.RikaGunHeat, middle, size, degrees, heat * DanmakusuBalance.RIKA_HEAT_GLOW, new Color4(1f, 0.42f, 0.08f, 1f), additive: true);
+
                 if (!fires)
                     return;
 
-                // (the muzzle flash: a hot glow that flickers every 30 ms)
+                // (the muzzle flash: a hot glow that flickers every 30 ms, as big as the bundle of barrels)
                 Vector2 muzzle = middle + way * size.X * 0.5f;
                 float flicker = 0.55f + 0.45f * hash01(gun, (int)(t / 30), 977);
-                float flash = size.Y * 1.6f * (0.7f + 0.5f * flicker);
+                float flash = size.Y * 0.7f * (0.7f + 0.5f * flicker);
                 f.stageFront.Add(StageTexture.Glow, muzzle + way * flash * 0.25f, new Vector2(flash), 0f, flicker, new Color4(1f, 0.72f, 0.3f, 1f), additive: true);
             }
 
@@ -781,15 +834,18 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                 // (it blinks in: on and off every 70 ms for the first 560, then stays; it fades out over the last 250)
                 float frame = age < 560 ? ((int)(age / 70) % 2 == 0 ? 1f : 0.15f) : 1f;
                 frame *= DanmakusuBalance.RIKA_FRAME_ALPHA * smoothStep(left / 250.0);
-                f.stageTop.Add(StageTexture.RikaFrame, (f.stageMin + f.stageMax) * 0.5f, (f.stageMax - f.stageMin) * DanmakusuBalance.RIKA_FRAME_OUT, 0f, frame, Color4.White);
+                // (pushed out to the edges - 2026-11-29, "Push interface further to edge": its neon lines all but on the edges of the screen, the rest past them)
+                Vector2 frameSize = (f.stageMax - f.stageMin) * new Vector2(DanmakusuBalance.RIKA_FRAME_OUT_X, DanmakusuBalance.RIKA_FRAME_OUT_Y);
+                f.stageTop.Add(StageTexture.RikaFrame, (f.stageMin + f.stageMax) * 0.5f, frameSize, 0f, frame, Color4.White);
 
+                // (her tech circle, the user's second picture: three rings of glowing arcs, each turning the other way from the next, added over what is under them)
                 float shown = smoothStep(age / 300.0) * smoothStep(left / 300.0);
                 Vector2 player = f.characterPosition;
                 float across = f.circleRadius * DanmakusuBalance.RIKA_TECH_SIZE;
                 float turn = (float)(t / 1000.0 * DanmakusuBalance.RIKA_TECH_SPIN);
-                f.stageOrbs.Add(StageTexture.RikaTechOuter, player, new Vector2(across), turn, shown, Color4.White);
-                f.stageOrbs.Add(StageTexture.RikaTechInner, player, new Vector2(across), -turn * 1.5f, shown, Color4.White);
-                f.stageOrbs.Add(StageTexture.RikaTechLens, player, new Vector2(across), turn * 0.3f, shown, Color4.White);
+                f.stageOrbs.Add(StageTexture.RikaTechOuter, player, new Vector2(across), turn, shown, Color4.White, additive: true);
+                f.stageOrbs.Add(StageTexture.RikaTechInner, player, new Vector2(across), -turn * 1.5f, shown, Color4.White, additive: true);
+                f.stageOrbs.Add(StageTexture.RikaTechLens, player, new Vector2(across), turn * 2f, shown, Color4.White, additive: true);
 
                 // (four blue arrows round it, pointing in at the player, closing in and out a little)
                 float bob = 1f + 0.08f * MathF.Sin((float)(t / 1000.0 * MathF.Tau * 1.5));

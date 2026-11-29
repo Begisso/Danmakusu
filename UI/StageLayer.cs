@@ -419,10 +419,13 @@ namespace osu.Game.Rulesets.Danmakusu.UI
         RikaGun4,
         RikaGun5,
 
+        /// <summary>The heat of the minigun's barrel tips (Resources/Textures/rika_minigun_heat.png: white where the gun is, strongest at the muzzle, gone 42 % of the way back), to be tinted orange and added over it.</summary>
+        RikaGunHeat,
+
         /// <summary>Rika's interface (Resources/Textures/rika_frame.png: the user's "cybernetic link" frame, its middle see-through, by Tools/Bake hudframe).</summary>
         RikaFrame,
 
-        /// <summary>Rika's tech circle (Resources/Textures/rika_tech_lens/inner/outer.png: the user's picture cut by Tools/Bake techparts): the red lens, the ring round it, the outer ring - one size, one middle.</summary>
+        /// <summary>Rika's tech circle (Resources/Textures/rika_tech_core/middle/outer.png: the user's second picture, glowing blue arcs, cut by Tools/Bake glowparts - 2026-11-29): the middle with its light, the ring round it, the outer ring - one size, one middle.</summary>
         RikaTechLens,
         RikaTechInner,
         RikaTechOuter,
@@ -636,8 +639,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
                     StageTexture.BigStarGlow => bake(renderer, SoftStar.CreateGlow(256, 0.6f, Color4.White)),
                     >= StageTexture.RikaGun0 and <= StageTexture.RikaGun5 => BossCharacter.LoadResource(renderer, $"Textures.rika_minigun_{kind - StageTexture.RikaGun0}.png"),
                     StageTexture.RikaFrame => BossCharacter.LoadResource(renderer, "Textures.rika_frame.png"),
-                    StageTexture.RikaTechLens => BossCharacter.LoadResource(renderer, "Textures.rika_tech_lens.png"),
-                    StageTexture.RikaTechInner => BossCharacter.LoadResource(renderer, "Textures.rika_tech_inner.png"),
+                    StageTexture.RikaGunHeat => BossCharacter.LoadResource(renderer, "Textures.rika_minigun_heat.png"),
+                    StageTexture.RikaTechLens => BossCharacter.LoadResource(renderer, "Textures.rika_tech_core.png"),
+                    StageTexture.RikaTechInner => BossCharacter.LoadResource(renderer, "Textures.rika_tech_middle.png"),
                     StageTexture.RikaTechOuter => BossCharacter.LoadResource(renderer, "Textures.rika_tech_outer.png"),
                     StageTexture.TriangleArrow => bake(renderer, makeTriangleArrow()),
                     StageTexture.Solid => bake(renderer, new Image<Rgba32>(8, 8, new Rgba32(255, 255, 255, 255))),
@@ -2873,8 +2877,9 @@ namespace osu.Game.Rulesets.Danmakusu.UI
             StageTexture.BigStarGlow => SoftStar.CreateGlow(256, 0.6f, Color4.White),
             >= StageTexture.RikaGun0 and <= StageTexture.RikaGun5 => resourcePicture($"Textures.rika_minigun_{texture - StageTexture.RikaGun0}.png"),
             StageTexture.RikaFrame => resourcePicture("Textures.rika_frame.png"),
-            StageTexture.RikaTechLens => resourcePicture("Textures.rika_tech_lens.png"),
-            StageTexture.RikaTechInner => resourcePicture("Textures.rika_tech_inner.png"),
+            StageTexture.RikaGunHeat => resourcePicture("Textures.rika_minigun_heat.png"),
+            StageTexture.RikaTechLens => resourcePicture("Textures.rika_tech_core.png"),
+            StageTexture.RikaTechInner => resourcePicture("Textures.rika_tech_middle.png"),
             StageTexture.RikaTechOuter => resourcePicture("Textures.rika_tech_outer.png"),
             StageTexture.TriangleArrow => makeTriangleArrow(),
             StageTexture.Glow => makeGlowPicture(),
